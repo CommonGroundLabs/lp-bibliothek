@@ -33,7 +33,7 @@ COVER_DIR = WEB_DIR / "covers"
 DATA_FILE = WEB_DIR / "collection.json"
 
 API = "https://api.discogs.com"
-USER_AGENT = "MeinLPKatalog/1.0 +https://github.com/dithrium/lp-bibliothek"
+USER_AGENT = "LP-Bibliothek/1.2 +https://github.com/CommonGroundLabs/lp-bibliothek"
 MIN_INTERVAL = 1.05          # ~57 Requests/Minute (Limit: 60)
 COVER_MAX_PX = 1100
 COVER_QUALITY = 86
@@ -420,7 +420,7 @@ def main() -> int:
         log("Fehlende Zugangsdaten.")
         log("Am einfachsten: python3 setup.py (fragt Account und Token im Browser ab).")
         log("Oder .env im Projektordner anlegen mit:")
-        log("  DISCOGS_USER=dithrium")
+        log("  DISCOGS_USER=dein_benutzername")
         log("  DISCOGS_TOKEN=dein_personal_access_token")
         log("Token erstellen: https://www.discogs.com/settings/developers")
         return 2
