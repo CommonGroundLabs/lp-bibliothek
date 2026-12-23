@@ -21,6 +21,11 @@ Sync-Skript (Python) + statische Seite (Vanilla JS) – **kein Backend, kein Bui
   Camelot-Key, Energie 1–5, Notiz und Trackauswahl; Gesamtdauer gegen ein Ziel,
   Energie-Kurve, Übergangsvorschläge, Export als Text/CSV/JSON, JSON-Import, Druckansicht.
 - **30-Sekunden-Vorschauen** pro Track (optional, siehe unten).
+- **Lücken-Finder** – fehlende Studio-Alben der Künstler, von denen du am meisten hast,
+  mit Cover, Jahr und Discogs-Link.
+- **YouTube-Link** pro Album in der Detailansicht (Suchlink, kein API-Key nötig).
+- **Spotify-Export** – aktuelle Setliste als private Playlist (OAuth/PKCE, optional).
+- **Hell- und Dunkelmodus** – Umschalter in der Kopfzeile, folgt sonst dem System.
 - **Statistik** – Alben, Tracks, Labels, Genres, Jahrzehnte, Zugänge pro Monat, Lücken.
 - **Gig-Modus** – Vollbild fürs Tablet am Pult, Wake Lock, Blättern per Wisch.
 - Läuft nach dem Sync **offline**; die Seite ist reines HTML/CSS/JS.
@@ -117,6 +122,48 @@ dann offen. Jede Vorschau zeigt ihre Quelle im Tooltip (`Quelle: …`).
 
 ![Vorschau-Leiste](docs/vorschau.jpg)
 
+## Lücken-Finder
+
+```bash
+python sync_gaps.py            # Künstler aus der Sammlung, Cache nutzen
+python sync_gaps.py --refresh  # alles neu von Discogs holen
+python sync_gaps.py --artists 30 --min 3
+```
+
+Im Programm: Kopfzeile → **Lücken**. Solange keine Analyse existiert, steht dort
+„Analyse starten"; danach zeigt die Ansicht je Künstler die fehlenden Studio-Alben
+(Cover, Jahr, Klick öffnet die Discogs-Master-Seite). Ergebnis liegt in `web/gaps.json`,
+die Discogs-Antworten im Cache `web/gaps_cache.json` (30 Tage gültig), damit ein zweiter
+Lauf nur Sekunden braucht.
+
+Grundlage sind die Künstler mit mindestens 4 Alben in der Sammlung (`--min`), sortiert nach
+Anzahl. Gefiltert wird grob: keine Kompilationen, Live-, Bootleg- oder Box-Set-Ausgaben.
+Bei sehr großen Diskografien (Yes, Genesis) bleibt der eine oder andere Live-Titel übrig –
+die Liste ist als Stöberhilfe gedacht, nicht als vollständige Diskografie.
+
+## Spotify-Playlist aus der Setliste
+
+Einmalig einrichten (ca. 2 Minuten):
+
+1. <https://developer.spotify.com/dashboard> → **Create app**, Name beliebig.
+2. Unter **Redirect URIs** exakt `http://127.0.0.1:8765/callback` eintragen
+   (der Dialog zeigt die URI auch an, falls der Server auf einem anderen Port läuft).
+3. **Client ID** kopieren, im Programm unter Setliste → **Spotify** einfügen, speichern.
+4. **Mit Spotify verbinden** – der Browser öffnet die Anmeldung, danach schließt sich das
+   Fenster. Kein Client-Secret, kein Passwort im Programm: OAuth 2.0 mit PKCE.
+
+Danach: Setliste öffnen → **Spotify** → **Playlist erstellen**. Jeder Eintrag wird gesucht
+(gewählter Track, sonst der erste Track des Albums), Treffer landen in einer **privaten**
+Playlist `Setlistenname · Datum`. Nicht gefundene Titel werden aufgelistet – für Platten,
+die es bei Spotify nicht gibt, ist das der Normalfall.
+
+Ohne Spotify-Konto nutzt **Liste kopieren** denselben Export als Textliste (z. B. für
+Soundiiz oder TuneMyMusic).
+
+Zugangsdaten liegen in `spotify.json` (in `.gitignore`), Tokens werden automatisch
+erneuert. Der Export läuft nur über den lokalen Server; auf einem rein statischen Webspace
+gibt es diesen Knopf nicht.
+
 ## Bedienung
 
 | Aktion | Desktop | Mobil |
@@ -130,6 +177,8 @@ dann offen. Jede Vorschau zeigt ihre Quelle im Tooltip (`Quelle: …`).
 | Setlisten | `S` oder „Setliste“ | Button |
 | Filter | `F` | Button |
 | Vorschau | `P` oder `▷` am Track | `▷` |
+| Lücken | Kopfzeile „Lücken" | Button |
+| Hell/Dunkel | Mond/Sonne in der Kopfzeile | dito |
 
 Eigene Notizen (Setlisten, BPM/Key/Energie, Tags) bleiben im `localStorage` des Browsers und
 werden nie an Discogs oder sonst wohin geschickt.
@@ -151,6 +200,8 @@ lp-bibliothek/
 ├─ app_server.py            # lokaler Server + Einrichtungs-API (/api/connect, /api/sync …)
 ├─ sync.py                  # Discogs-Sync: Details, Cover, dominante Farben
 ├─ sync_previews.py         # 30-s-Vorschauen (iTunes Search API)
+├─ sync_gaps.py             # Lücken-Finder: fehlende Alben der Kern-Künstler
+├─ spotify.py               # Spotify-Export (OAuth/PKCE), nur lokal
 ├─ update.py / update.cmd   # Code-Update von GitHub, Daten bleiben erhalten
 ├─ VERSION                  # Versionsnummer der Installation
 ├─ start.cmd / start.sh     # täglicher Start

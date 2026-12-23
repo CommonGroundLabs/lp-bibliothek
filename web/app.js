@@ -663,6 +663,11 @@ function openDetail(album, opts) {
   renderSuggestions();
 
   $('#dLink').href = album.discogs_url || `https://www.discogs.com/release/${album.release_id}`;
+  const yt = $('#dYt');
+  if (yt) {
+    const q = [album.artist, album.title].filter(Boolean).join(' ');
+    yt.href = `https://www.youtube.com/results?search_query=${encodeURIComponent(q)}`;
+  }
 
   updateStar();
   overlay.hidden = false;
@@ -2283,6 +2288,11 @@ function bindEvents() {
   });
   $('#printSet').addEventListener('click', printSetlist);
 
+  /* Kopfzeile: Schatten beim Scrollen */
+  const onScroll = () => document.body.classList.toggle('is-scrolled', window.scrollY > 8);
+  window.addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
+
   /* Resize */
   let resizeTimer = 0;
   window.addEventListener('resize', () => {
@@ -2472,9 +2482,19 @@ function onJobDone(p) {
       ? 'Demo-Daten liegen bereit – du kannst die Bibliothek ansehen.'
       : p.name === 'previews'
         ? 'Die Vorschauen liegen in web/previews.json und werden beim nächsten Öffnen geladen.'
-        : 'Die Sammlung liegt jetzt lokal in web/collection.json.';
+        : p.name === 'gaps'
+          ? 'Die Lücken-Analyse ist fertig – die Liste öffnet sich gleich.'
+          : 'Die Sammlung liegt jetzt lokal in web/collection.json.';
     $('#wFinish').hidden = false;
     $('#wCancel').textContent = 'Schließen';
+    if (p.name === 'gaps') {
+      setTimeout(async () => {
+        $('#welcome').hidden = true;
+        document.body.classList.remove('welcome-open');
+        await loadGaps(true);
+        openGaps();
+      }, 700);
+    }
   } else {
     $('#wStage').textContent = 'Abgebrochen';
     wError(`Der Lauf endete mit Code ${p.exit}. Details im Protokoll oben – häufig fehlt der Token oder die Verbindung.`);
@@ -2562,6 +2582,248 @@ function bindWelcome() {
   });
 }
 
+/* ============================================================ Lücken */
+const GAPS = { data: null, expanded: new Set() };
+
+async function loadGaps(force) {
+  if (GAPS.data && !force) return GAPS.data;
+  try {
+    const res = await fetch('gaps.json', { cache: 'no-cache' });
+    GAPS.data = res.ok ? await res.json() : null;
+  } catch (err) {
+    GAPS.data = null;
+  }
+  return GAPS.data;
+}
+
+function gapsCard(m, i) {
+  const year = m.year && m.year < 9999 ? String(m.year) : 'Jahr unbekannt';
+  const lazy = i > 5 ? ' loading="lazy"' : '';
+  const cover = m.thumb
+    ? `<img src="${esc(m.thumb)}" alt=""${lazy} referrerpolicy="no-referrer" decoding="async">`
+    : `<span>${esc((m.title || '?').slice(0, 1))}</span>`;
+  const url = `https://www.discogs.com/master/${esc(String(m.master_id))}`;
+  return `<a class="gaps-item" href="${url}" target="_blank" rel="noopener noreferrer" title="Bei Discogs ansehen">
+    <span class="gaps-cover">${cover}</span>
+    <span class="gaps-title">${esc(m.title)}</span>
+    <span class="gaps-meta">${esc(year)}</span>
+  </a>`;
+}
+
+function renderGaps() {
+  const body = $('#gapsBody');
+  const empty = $('#gapsEmpty');
+  const sub = $('#gapsSub');
+  const foot = $('#gapsFootHint');
+  const d = GAPS.data;
+  if (!d || !(d.artists || []).length) {
+    empty.hidden = false;
+    body.innerHTML = '';
+    sub.textContent = '';
+    foot.textContent = '';
+    return;
+  }
+  empty.hidden = true;
+  const m = d.meta || {};
+  sub.textContent = `${m.missing} fehlende Alben bei ${m.artists} Künstlern · Stand ${fmtDate(m.generated_at)}`;
+  foot.textContent = `Basis: ${m.collection} Alben, ab ${m.min_albums} Alben pro Künstler`;
+  const limit = 6;
+  body.innerHTML = d.artists.map((a) => {
+    const open = GAPS.expanded.has(a.name);
+    const shown = open ? a.missing : a.missing.slice(0, limit);
+    const rest = a.missing.length - shown.length;
+    return `<section class="gaps-artist">
+      <div class="gaps-artist-head">
+        <h3>${esc(a.name)}</h3>
+        <span>${a.owned} in der Sammlung · ${a.missing.length} fehlen</span>
+      </div>
+      <div class="gaps-grid">${shown.map((m, i) => gapsCard(m, i)).join('')}</div>
+      ${rest > 0 ? `<button class="gaps-more" data-artist="${esc(a.name)}">+ ${rest} weitere anzeigen</button>` : ''}
+    </section>`;
+  }).join('');
+}
+
+async function openGaps() {
+  $('#gaps').hidden = false;
+  document.body.classList.add('gaps-open');
+  await loadGaps();
+  renderGaps();
+}
+
+function closeGaps() {
+  $('#gaps').hidden = true;
+  document.body.classList.remove('gaps-open');
+}
+
+/* ============================================================ Spotify */
+const SP = { status: null };
+
+function spError(msg) {
+  const el = $('#spErr');
+  el.hidden = !msg;
+  el.textContent = msg || '';
+}
+
+function spotifyTracks() {
+  const set = activeSetlist();
+  if (!set) return [];
+  return set.items.map((it) => {
+    const a = albumByKey(it.iid);
+    if (!a) return null;
+    const tl = a.tracklist || [];
+    const idx = it.track != null ? Number(it.track) : 0;
+    const track = tl[idx] || tl[0] || null;
+    return { artist: a.artist || '', album: a.title || '', title: (track && track.title) || a.title || '' };
+  }).filter(Boolean);
+}
+
+async function openSpotify() {
+  const status = await API.status();
+  SP.status = status || {};
+  const cfg = !!SP.status.spotifyConfigured;
+  const con = !!SP.status.spotifyConnected;
+  spError('');
+  $('#spLog').hidden = true;
+  $('#spLog').textContent = '';
+  $('#spClient').value = '';
+  $('#spRedirect').textContent = `${location.origin}/callback`;
+  $('#spCfgRow').hidden = cfg;
+  $('#spRedirectRow').hidden = cfg;
+  $('#spSave').hidden = cfg;
+  $('#spConnect').hidden = !cfg || con;
+  $('#spCreate').hidden = !con;
+  $('#spCreate').disabled = false;
+  $('#spCreate').textContent = 'Playlist erstellen';
+  $('#spLead').textContent = con
+    ? 'Verbunden. Die Titel der aktuellen Setliste werden gesucht und als private Playlist abgelegt.'
+    : cfg
+      ? 'Client-ID hinterlegt. Jetzt einmalig mit Spotify verbinden – der Browser öffnet die Anmeldung.'
+      : 'Einmalig einrichten: eigene Spotify-App anlegen, Client-ID eintragen, verbinden. Kein Passwort, kein Secret – OAuth mit PKCE, alles bleibt auf diesem Rechner.';
+  $('#spDlg').hidden = false;
+}
+
+function closeSpotify() {
+  $('#spDlg').hidden = true;
+}
+
+async function spCreatePlaylist() {
+  const tracks = spotifyTracks();
+  if (!tracks.length) return spError('Die Setliste ist leer.');
+  const set = activeSetlist();
+  const name = `${set ? set.name : 'LP-Bibliothek'} · ${new Date().toLocaleDateString('de-DE')}`;
+  const btn = $('#spCreate');
+  btn.disabled = true;
+  btn.textContent = 'Suche Titel …';
+  spError('');
+  const log = $('#spLog');
+  log.hidden = false;
+  log.textContent = `0 / ${tracks.length} gesucht …`;
+  try {
+    const res = await API.post('api/spotify/export', { name, tracks });
+    const miss = (res.missed || []).map((m) => `${m.artist} – ${m.title}`).join('\n');
+    log.textContent = `${res.added} von ${res.total} Titeln übernommen`
+      + (res.missed_total ? `\nNicht gefunden (${res.missed_total}):\n${miss}` : '')
+      + (res.playlist && res.playlist.url ? `\n\n${res.playlist.url}` : '');
+    toast(`${res.added} Titel in der Playlist`);
+  } catch (err) {
+    spError(err.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Playlist erstellen';
+  }
+}
+
+function bindExtras() {
+  $('#gapsBtn').addEventListener('click', openGaps);
+  $('#gapsClose').addEventListener('click', closeGaps);
+  $('#gaps').addEventListener('click', (e) => {
+    if (e.target === $('#gaps')) closeGaps();
+  });
+  $('#gapsBody').addEventListener('click', (e) => {
+    const more = e.target.closest('.gaps-more');
+    if (!more) return;
+    const name = more.dataset.artist;
+    if (name) {
+      GAPS.expanded.add(name);
+      renderGaps();
+    }
+  });
+  const runGaps = () => {
+    closeGaps();
+    startJob('api/gaps', {}, 'Lücken werden gesucht …',
+      'Discogs wird nach den Alben der Kern-Künstler gefragt (etwa 60 Anfragen, 1–3 Minuten). Danach öffnet sich die Liste.');
+  };
+  $('#gapsRun').addEventListener('click', runGaps);
+  $('#gapsRefresh').addEventListener('click', runGaps);
+
+  $('#themeBtn').addEventListener('click', () => {
+    const next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
+    try { localStorage.setItem(KEY_THEME, next); } catch (err) { /* egal */ }
+    applyTheme(next);
+    toast(next === 'light' ? 'Heller Modus' : 'Dunkler Modus');
+  });
+
+  $('#spotifyBtn').addEventListener('click', openSpotify);
+  $('#spCancel').addEventListener('click', closeSpotify);
+  $('#spDlg').addEventListener('click', (e) => {
+    if (e.target === $('#spDlg')) closeSpotify();
+  });
+  $('#spSave').addEventListener('click', async () => {
+    const id = $('#spClient').value.trim();
+    if (!id) return spError('Bitte die Client-ID einfügen.');
+    try {
+      const res = await API.post('api/spotify/config', { client_id: id });
+      spError('');
+      if (res.redirect) $('#spRedirect').textContent = res.redirect;
+      await openSpotify();
+    } catch (err) {
+      spError(err.message);
+    }
+  });
+  $('#spConnect').addEventListener('click', async () => {
+    try {
+      const res = await API.post('api/spotify/login', {});
+      if (res.url) window.open(res.url, '_blank', 'noopener');
+    } catch (err) {
+      spError(err.message);
+    }
+  });
+  $('#spCreate').addEventListener('click', spCreatePlaylist);
+  $('#spCopy').addEventListener('click', async () => {
+    const lines = spotifyTracks().map((t) => `${t.artist} – ${t.title}`);
+    if (!lines.length) return spError('Die Setliste ist leer.');
+    try {
+      await navigator.clipboard.writeText(lines.join('\n'));
+      toast('Titelliste kopiert');
+    } catch (err) {
+      download('setliste-spotify.txt', lines.join('\n'), 'text/plain');
+      toast('Titelliste als Datei gespeichert');
+    }
+  });
+}
+
+
+/* ============================================================ Theme */
+const KEY_THEME = 'lpb.theme';
+
+function preferredTheme() {
+  try {
+    const saved = localStorage.getItem(KEY_THEME);
+    if (saved === 'light' || saved === 'dark') return saved;
+  } catch (err) { /* egal */ }
+  return window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+}
+
+function applyTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  const btn = document.getElementById('themeBtn');
+  if (btn) btn.setAttribute('aria-pressed', theme === 'light' ? 'true' : 'false');
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', theme === 'light' ? '#f6f4f0' : '#101012');
+}
+
+applyTheme(preferredTheme());
+
 /* ============================================================ Start */
 async function init() {
   restoreUI();
@@ -2589,6 +2851,7 @@ async function init() {
   app.index = Math.max(0, Math.min(app.view.length - 1, app.index));
   bindEvents();
   bindSetDnD();
+  bindExtras();
   setMode(app.mode);
   renderAll();
   if (app.mode === 'grid') renderGrid();

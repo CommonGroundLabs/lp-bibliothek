@@ -27,6 +27,7 @@ import argparse
 import json
 import os
 import re
+import secrets
 import subprocess
 import sys
 import threading
@@ -39,13 +40,17 @@ from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+import spotify
+
 ROOT = Path(__file__).resolve().parent
 WEB_DIR = ROOT / "web"
 DATA_FILE = WEB_DIR / "collection.json"
 PREVIEW_FILE = WEB_DIR / "previews.json"
+GAPS_FILE = WEB_DIR / "gaps.json"
 ENV_FILE = ROOT / ".env"
 SYNC_LOG = ROOT / "sync.log"
 PREVIEW_LOG = ROOT / "previews.log"
+GAPS_LOG = ROOT / "gaps.log"
 
 USER_AGENT = "LPBiblothek/1.0 (+personal vinyl catalogue)"
 API_BASE = "https://api.discogs.com"
@@ -183,7 +188,8 @@ class Job:
                 break
             m = re.search(r"^(\d+)/(\d+)\s*·", line)
             if m:
-                done, total, stage = int(m.group(1)), int(m.group(2)), "Vorschauen"
+                label = {"previews": "Vorschauen", "gaps": "Lücken"}.get(self.name, "Fortschritt")
+                done, total, stage = int(m.group(1)), int(m.group(2)), label
                 break
         pct = round(done / total * 100) if total else 0
         return {
@@ -201,6 +207,11 @@ class Job:
 
 JOB: Job | None = None
 JOB_LOCK = threading.Lock()
+SPOTIFY_PENDING: dict = {}
+
+
+def secrets_token() -> str:
+    return secrets.token_urlsafe(16)
 
 
 def start_job(name: str, cmd: list[str], log_path: Path) -> Job:
@@ -225,7 +236,7 @@ class LocalServer(ThreadingHTTPServer):
 
 
 class Handler(SimpleHTTPRequestHandler):
-    server_version = "LPBiblothek/1.1"
+    server_version = "LPBiblothek/1.2"
 
     def log_message(self, fmt: str, *args) -> None:  # ruhiger Server, keine Tokengefahr
         text = fmt % args if args else str(fmt)
@@ -274,7 +285,10 @@ class Handler(SimpleHTTPRequestHandler):
 
     # ---------- GET
     def do_GET(self) -> None:  # noqa: N802
-        path = urllib.parse.urlparse(self.path).path
+        parsed = urllib.parse.urlparse(self.path)
+        path = parsed.path
+        if path == "/callback":
+            return self._spotify_callback(urllib.parse.parse_qs(parsed.query))
         if path.startswith("/api/"):
             if not self._local_only():
                 return self._json({"error": "Nur lokal erlaubt."}, 403)
@@ -294,9 +308,13 @@ class Handler(SimpleHTTPRequestHandler):
                 "demo": info["demo"],
                 "generated": info["generated"],
                 "previews": PREVIEW_FILE.exists(),
+                "gaps": GAPS_FILE.exists(),
+                "gapsUpdated": (read_json(GAPS_FILE).get("meta") or {}).get("generated_at", ""),
+                "spotifyConfigured": spotify.configured(),
+                "spotifyConnected": spotify.connected(),
                 "previewAlbums": (read_json(PREVIEW_FILE).get("meta") or {}).get("withPreview", 0),
                 "job": job,
-                "version": "1.1",
+                "version": "1.2",
             })
         if path == "/api/progress":
             if not JOB:
@@ -320,6 +338,17 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._start_sync(body)
             if path == "/api/previews":
                 return self._start_previews()
+            if path == "/api/gaps":
+                return self._start_gaps(body)
+            if path == "/api/spotify/config":
+                return self._spotify_config(body)
+            if path == "/api/spotify/login":
+                return self._spotify_login()
+            if path == "/api/spotify/export":
+                return self._spotify_export(body)
+            if path == "/api/spotify/logout":
+                spotify.forget_tokens()
+                return self._json({"ok": True})
             if path == "/api/demo":
                 return self._demo()
             if path == "/api/cancel":
@@ -332,6 +361,46 @@ class Handler(SimpleHTTPRequestHandler):
         except Exception as exc:  # noqa: BLE001 - dem Nutzer eine lesbare Meldung geben
             return self._json({"error": f"{type(exc).__name__}: {exc}"}, 500)
         return self._json({"error": "Unbekannter Endpunkt."}, 404)
+
+    def _spotify_callback(self, query: dict) -> None:
+        def page(title: str, text: str, ok: bool) -> None:
+            color = "#8ee3a2" if ok else "#ff8f8f"
+            html = f"""<!doctype html><meta charset="utf-8"><title>{title}</title>
+<body style="font:16px/1.5 system-ui,sans-serif;background:#101012;color:#e9e9ee;padding:48px;text-align:center">
+<h2 style="color:{color};margin:0 0 12px">{title}</h2><p>{text}</p>
+<p style="color:#9d9daa;font-size:13px">Dieses Fenster kannst du schließen.</p>
+<script>setTimeout(function(){{window.close()}}, 1200)</script></body>"""
+            body = html.encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        if query.get("error"):
+            return page("Verbindung abgebrochen", "Spotify meldet: " + query["error"][0], False)
+        code = (query.get("code") or [""])[0]
+        state = (query.get("state") or [""])[0]
+        if not code or not SPOTIFY_PENDING.get("verifier"):
+            return page("Kein Code erhalten", "Starte die Verbindung bitte erneut im Programm.", False)
+        if state != SPOTIFY_PENDING.get("state"):
+            return page("Ungueltiger Zustand", "Der Sicherheitsparameter passt nicht – bitte neu starten.", False)
+        data = spotify.load()
+        try:
+            tok = spotify.exchange_code(data.get("client_id", ""), code,
+                                        SPOTIFY_PENDING["verifier"], SPOTIFY_PENDING["redirect"])
+            data.update({
+                "access_token": tok.get("access_token", ""),
+                "refresh_token": tok.get("refresh_token", ""),
+                "expires_at": time.time() + float(tok.get("expires_in") or 3600),
+            })
+            spotify.save(data)
+            info = spotify.me()
+            data.update({"user": info.get("display_name") or info.get("id", ""), "user_id": info.get("id", "")})
+            spotify.save(data)
+        except Exception as exc:  # noqa: BLE001
+            return page("Verbindung fehlgeschlagen", f"{type(exc).__name__}: {exc}", False)
+        return page("Spotify verbunden", f"Angemeldet als {data.get('user') or 'Spotify-Nutzer'}.", True)
 
     def _connect(self, body: dict) -> None:
         username = str(body.get("username") or "").strip().lstrip("@")
@@ -381,6 +450,54 @@ class Handler(SimpleHTTPRequestHandler):
     def _start_previews(self) -> None:
         job = start_job("previews", [sys.executable, "-u", str(ROOT / "sync_previews.py")], PREVIEW_LOG)
         self._json({"ok": True, "job": job.progress()})
+
+    def _start_gaps(self, body: dict) -> None:
+        cmd = [sys.executable, "-u", str(ROOT / "sync_gaps.py")]
+        if body.get("refresh"):
+            cmd.append("--refresh")
+        if body.get("artists"):
+            cmd.extend(["--artists", str(int(body["artists"]))])
+        job = start_job("gaps", cmd, GAPS_LOG)
+        self._json({"ok": True, "job": job.progress()})
+
+    def _spotify_config(self, body: dict) -> None:
+        client_id = str(body.get("client_id") or "").strip()
+        if not re.fullmatch(r"[A-Za-z0-9]{16,64}", client_id):
+            return self._json({"error": "Die Client-ID sieht nicht gueltig aus (32 Hex-Zeichen)."}, 400)
+        data = spotify.load()
+        data["client_id"] = client_id
+        spotify.save(data)
+        self._json({"ok": True, "redirect": self._redirect_uri()})
+
+    def _redirect_uri(self) -> str:
+        host = (self.headers.get("Host") or "127.0.0.1:8765").strip()
+        return f"http://{host}/callback"
+
+    def _spotify_login(self) -> None:
+        data = spotify.load()
+        if not data.get("client_id"):
+            return self._json({"error": "Zuerst die Client-ID hinterlegen."}, 400)
+        verifier, challenge = spotify.pkce_pair()
+        state = secrets_token()
+        SPOTIFY_PENDING.update({"verifier": verifier, "state": state,
+                                "redirect": self._redirect_uri()})
+        url = spotify.auth_url(data["client_id"], SPOTIFY_PENDING["redirect"], state, challenge)
+        self._json({"url": url, "redirect": SPOTIFY_PENDING["redirect"]})
+
+    def _spotify_export(self, body: dict) -> None:
+        tracks = body.get("tracks") or []
+        if not isinstance(tracks, list) or not tracks:
+            return self._json({"error": "Die Setliste ist leer."}, 400)
+        if len(tracks) > 300:
+            return self._json({"error": "Mehr als 300 Titel auf einmal gehen nicht."}, 400)
+        if not spotify.connected():
+            return self._json({"error": "Nicht mit Spotify verbunden."}, 400)
+        name = str(body.get("name") or "LP-Bibliothek Set").strip()[:100]
+        try:
+            result = spotify.export_tracks(name, tracks)
+        except RuntimeError as exc:
+            return self._json({"error": str(exc)}, 502)
+        self._json(result)
 
     def _demo(self) -> None:
         job = start_job("demo", [sys.executable, "-u", str(ROOT / "dev" / "make_fixture.py")], ROOT / "demo.log")

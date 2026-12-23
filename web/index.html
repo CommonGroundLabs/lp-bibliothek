@@ -3,12 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="color-scheme" content="dark">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#101012">
 <title>LP · Bibliothek</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=27">
+<link rel="stylesheet" href="style.css?v=29">
 </head>
 <body>
 
@@ -39,7 +40,12 @@
       <button type="button" data-mode="glass" title="Glas" aria-label="Glas-Ansicht" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.4"/><path d="M7.4 9.2c1.6-1.6 4.6-2.4 7.2-1.8"/></svg></button>
     </div>
     <button class="btn" id="statsBtn" aria-label="Statistik"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span class="btn-label">Statistik</span></button>
+    <button class="btn" id="gapsBtn" aria-label="Lücken in der Sammlung"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.2"/><path d="M8.2 12h7.6"/></svg><span class="btn-label">Lücken</span></button>
     <button class="btn btn-set" id="setBtn" aria-expanded="false" aria-controls="setPanel" aria-label="Setlisten"><span class="ico">★</span><span class="btn-label">Setliste</span><span class="badge" id="setBadge">0</span></button>
+    <button class="btn icon-only" id="themeBtn" aria-label="Hell-/Dunkelmodus umschalten" title="Hell/Dunkel" aria-pressed="false">
+      <svg class="ico ico-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.4 5.4l1.6 1.6M17 17l1.6 1.6M18.6 5.4 17 7M7 17l-1.6 1.6"/></svg>
+      <svg class="ico ico-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/></svg>
+    </button>
   </div>
 </header>
 
@@ -122,6 +128,7 @@
   <ol class="setitems" id="setItems"></ol>
   <div class="setactions">
     <button class="btn small" id="gigBtn">Gig-Modus</button>
+    <button class="btn small" id="spotifyBtn">Spotify</button>
     <button class="btn small" id="exportText">Text</button>
     <button class="btn small" id="exportCsv">CSV</button>
     <button class="btn small" id="exportJson">JSON</button>
@@ -227,6 +234,7 @@
         <button class="chipbtn" id="dPlay" hidden aria-pressed="false" title="30 s reinhören"><span class="pv-ico" aria-hidden="true"></span> Reinhören</button>
         <button class="chipbtn star" id="dStar" aria-pressed="false">☆ Setliste</button>
         <a class="chipbtn" id="dLink" href="#" target="_blank" rel="noopener noreferrer">Discogs ↗</a>
+        <a class="chipbtn" id="dYt" href="#" target="_blank" rel="noopener noreferrer" title="Auf YouTube suchen">YouTube ↗</a>
       </div>
       <div class="tags-row">
         <div class="tags-list" id="dTags"></div>
@@ -252,6 +260,56 @@
       <p class="sheet-sub" id="statsSub"></p>
     </div>
     <div id="statsBody"></div>
+  </div>
+</div>
+
+<!-- Lücken -->
+<div class="overlay" id="gaps" hidden>
+  <div class="sheet gaps-sheet" role="dialog" aria-modal="true" aria-labelledby="gapsTitle">
+    <button class="close" id="gapsClose" aria-label="Lücken schließen">×</button>
+    <div class="stats-head">
+      <h2 id="gapsTitle">Lücken</h2>
+      <p class="sheet-sub" id="gapsSub"></p>
+    </div>
+    <p class="gaps-intro">Fehlende Studio-Alben der Künstler, von denen du am meisten hast –
+      ermittelt über Discogs, grob gefiltert (ohne Live, Bootleg, Kompilation).</p>
+    <div class="gaps-empty" id="gapsEmpty" hidden>
+      <p>Für diese Sammlung gibt es noch keine Analyse.</p>
+      <button class="btn" id="gapsRun">Analyse starten</button>
+      <p class="gaps-hint" id="gapsHint">Dauert ein bis drei Minuten, läuft im Hintergrund.</p>
+    </div>
+    <div id="gapsBody"></div>
+    <div class="gaps-foot">
+      <button class="btn small" id="gapsRefresh">Neu berechnen</button>
+      <span class="gaps-hint" id="gapsFootHint"></span>
+    </div>
+  </div>
+</div>
+
+<!-- Spotify-Export -->
+<div class="overlay" id="spDlg" hidden>
+  <div class="wcard" role="dialog" aria-modal="true" aria-labelledby="spTitle">
+    <div class="wbrand"><span class="brand-mark">♫</span> Spotify</div>
+    <h1 id="spTitle">Setliste als Playlist</h1>
+    <p class="wlead" id="spLead">Titel der aktuellen Setliste werden bei Spotify gesucht und in eine
+      private Playlist gelegt.</p>
+
+    <label class="wlabel" id="spCfgRow">
+      <span>Client-ID <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener noreferrer">Dashboard ↗</a></span>
+      <input id="spClient" type="text" placeholder="Client-ID der Spotify-App" spellcheck="false" autocomplete="off">
+    </label>
+    <p class="whint" id="spRedirectRow">Als <b>Redirect-URI</b> in der App eintragen:
+      <code id="spRedirect">http://127.0.0.1:8765/callback</code></p>
+
+    <div class="wactions">
+      <button class="wbtn primary" id="spSave">Client-ID speichern</button>
+      <button class="wbtn primary" id="spConnect" hidden>Mit Spotify verbinden</button>
+      <button class="wbtn primary" id="spCreate" hidden>Playlist erstellen</button>
+      <button class="wbtn" id="spCopy">Liste kopieren</button>
+      <button class="wbtn" id="spCancel">Schließen</button>
+    </div>
+    <pre class="wlog" id="spLog" hidden aria-live="polite"></pre>
+    <p class="werror" id="spErr" hidden></p>
   </div>
 </div>
 
@@ -285,6 +343,6 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div id="printArea" aria-hidden="true"></div>
 
-<script src="app.js?v=27"></script>
+<script src="app.js?v=29"></script>
 </body>
 </html>
