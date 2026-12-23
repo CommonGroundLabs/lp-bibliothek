@@ -1012,3 +1012,11 @@ body.is-scrolled .topbar{box-shadow:0 12px 30px -26px rgba(0,0,0,.9)}
 :root[data-theme="light"] .wbtn{background:var(--w06);color:var(--text)}
 :root[data-theme="light"] .wbtn:hover{background:var(--w1);border-color:var(--line-strong)}
 :root[data-theme="light"] .werror{background:rgba(180,30,30,.08);border-color:rgba(180,30,30,.3);color:#8d1b1b}
+
+/* Gig-Modus bleibt dunkel (Bühne) – Tokens lokal zurücksetzen */
+.gig{
+  --ink:#ffffff;--ink-2:#dcdce4;--text:#e9e9ee;--muted:#9d9daa;--dim:#6f6f7c;
+  --line:rgba(255,255,255,.09);--line-strong:rgba(255,255,255,.18);
+  --w07:rgba(255,255,255,.07);--w16:rgba(255,255,255,.16);
+  --w45:rgba(255,255,255,.45);--w62:rgba(255,255,255,.62);
+}

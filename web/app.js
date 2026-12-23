@@ -2679,6 +2679,16 @@ function spotifyTracks() {
 
 async function openSpotify() {
   const status = await API.status();
+  if (!status || !status.local) {
+    $('#spDlg').hidden = false;
+    $('#spCfgRow').hidden = true;
+    $('#spRedirectRow').hidden = true;
+    $('#spSave').hidden = true;
+    $('#spConnect').hidden = true;
+    $('#spCreate').hidden = true;
+    $('#spLead').textContent = 'Der Spotify-Export braucht den lokalen Server (start.cmd). Auf einer rein statischen Seite gibt es diesen Weg nicht.';
+    return;
+  }
   SP.status = status || {};
   const cfg = !!SP.status.spotifyConfigured;
   const con = !!SP.status.spotifyConnected;
@@ -2829,6 +2839,7 @@ async function init() {
   restoreUI();
   $('#search').value = app.query;
   bindWelcome();
+  bindExtras();          // Theme, Lücken und Spotify auch im Einrichtungsfenster bedienbar
   const status = await API.status();
   app.serverLocal = !!(status && status.local);
   if (status && status.count === 0) {
@@ -2851,7 +2862,6 @@ async function init() {
   app.index = Math.max(0, Math.min(app.view.length - 1, app.index));
   bindEvents();
   bindSetDnD();
-  bindExtras();
   setMode(app.mode);
   renderAll();
   if (app.mode === 'grid') renderGrid();

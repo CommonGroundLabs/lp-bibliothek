@@ -104,20 +104,35 @@ def _post_form(url: str, data: dict) -> dict:
         return json.loads(res.read().decode("utf-8"))
 
 
-def _api(method: str, path: str, token: str, payload: dict | None = None) -> dict:
+def _api(method: str, path: str, token: str, payload: dict | None = None,
+         attempts: int = 3) -> dict:
     data = json.dumps(payload).encode() if payload is not None else None
-    req = urllib.request.Request(API + path, data=data, method=method, headers={
-        "Authorization": f"Bearer {token}",
-        "Content-Type": "application/json",
-        "User-Agent": UA,
-    })
-    try:
-        with urllib.request.urlopen(req, timeout=30) as res:
-            raw = res.read()
-            return json.loads(raw.decode("utf-8")) if raw else {}
-    except urllib.error.HTTPError as exc:
-        detail = exc.read()[:300].decode("utf-8", "replace")
-        raise RuntimeError(f"Spotify HTTP {exc.code}: {detail}") from exc
+    for attempt in range(attempts):
+        req = urllib.request.Request(API + path, data=data, method=method, headers={
+            "Authorization": f"Bearer {token}",
+            "Content-Type": "application/json",
+            "User-Agent": UA,
+        })
+        try:
+            with urllib.request.urlopen(req, timeout=30) as res:
+                raw = res.read()
+                return json.loads(raw.decode("utf-8")) if raw else {}
+        except urllib.error.HTTPError as exc:
+            if exc.code == 429 and attempt < attempts - 1:
+                wait = float(exc.headers.get("Retry-After") or 2 ** attempt)
+                time.sleep(min(wait, 10))
+                continue
+            raw = exc.read()[:400].decode("utf-8", "replace")
+            message = ""
+            try:
+                parsed = json.loads(raw)
+                err = parsed.get("error")
+                message = (err.get("message") if isinstance(err, dict) else err) or \
+                          parsed.get("error_description") or ""
+            except (json.JSONDecodeError, AttributeError):
+                message = raw.strip()
+            raise RuntimeError(f"Spotify ({exc.code}): {message or 'unbekannter Fehler'}") from exc
+    raise RuntimeError("Spotify antwortet nicht.")
 
 
 def exchange_code(client_id: str, code: str, verifier: str, redirect: str) -> dict:
@@ -141,11 +156,17 @@ def access_token() -> str:
     refresh = data.get("refresh_token")
     if not refresh:
         raise RuntimeError("Nicht mit Spotify verbunden.")
-    tok = _post_form(TOKEN_URL, {
-        "client_id": data["client_id"],
-        "grant_type": "refresh_token",
-        "refresh_token": refresh,
-    })
+    try:
+        tok = _post_form(TOKEN_URL, {
+            "client_id": data["client_id"],
+            "grant_type": "refresh_token",
+            "refresh_token": refresh,
+        })
+    except urllib.error.HTTPError as exc:
+        if exc.code in (400, 401):
+            forget_tokens()
+            raise RuntimeError("Spotify-Anmeldung ist abgelaufen – bitte neu verbinden.") from exc
+        raise RuntimeError(f"Spotify-Anmeldung fehlgeschlagen (HTTP {exc.code}).") from exc
     data["access_token"] = tok.get("access_token", "")
     data["expires_at"] = time.time() + float(tok.get("expires_in") or 3600)
     if tok.get("refresh_token"):
@@ -183,7 +204,6 @@ def _search_uri(token: str, artist: str, title: str, album: str = "") -> str | N
 
 def create_playlist(name: str, description: str, uris: list[str]) -> dict:
     token = access_token()
-    data = load()
     pl = _api("POST", "/me/playlists", token, {
         "name": name[:100],
         "description": (description or "")[:300],
@@ -192,11 +212,15 @@ def create_playlist(name: str, description: str, uris: list[str]) -> dict:
     pid = pl.get("id")
     if not pid:
         raise RuntimeError("Playlist konnte nicht angelegt werden.")
-    if uris:
+    # Spotify nimmt pro Aufruf höchstens 100 Titel – den Rest in Blöcken nachlegen.
+    for start in range(0, len(uris), 100):
+        chunk = uris[start:start + 100]
         try:
-            _api("POST", f"/playlists/{pid}/items", token, {"uris": uris[:100]})
+            _api("POST", f"/playlists/{pid}/items", token, {"uris": chunk})
         except RuntimeError:
-            _api("POST", f"/playlists/{pid}/tracks", token, {"uris": uris[:100]})
+            _api("POST", f"/playlists/{pid}/tracks", token, {"uris": chunk})
+        if start + 100 < len(uris):
+            time.sleep(0.3)
     return {"id": pid, "url": (pl.get("external_urls") or {}).get("spotify", ""),
             "name": pl.get("name", name)}
 

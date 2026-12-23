@@ -398,6 +398,7 @@ class Handler(SimpleHTTPRequestHandler):
             info = spotify.me()
             data.update({"user": info.get("display_name") or info.get("id", ""), "user_id": info.get("id", "")})
             spotify.save(data)
+            SPOTIFY_PENDING.clear()
         except Exception as exc:  # noqa: BLE001
             return page("Verbindung fehlgeschlagen", f"{type(exc).__name__}: {exc}", False)
         return page("Spotify verbunden", f"Angemeldet als {data.get('user') or 'Spotify-Nutzer'}.", True)
@@ -455,8 +456,13 @@ class Handler(SimpleHTTPRequestHandler):
         cmd = [sys.executable, "-u", str(ROOT / "sync_gaps.py")]
         if body.get("refresh"):
             cmd.append("--refresh")
-        if body.get("artists"):
-            cmd.extend(["--artists", str(int(body["artists"]))])
+        try:
+            if body.get("artists"):
+                cmd.extend(["--artists", str(max(1, min(50, int(body["artists"]))))])
+            if body.get("min"):
+                cmd.extend(["--min", str(max(1, min(20, int(body["min"]))))])
+        except (TypeError, ValueError):
+            return self._json({"error": "Ungueltige Anzahl."}, 400)
         job = start_job("gaps", cmd, GAPS_LOG)
         self._json({"ok": True, "job": job.progress()})
 
