@@ -7,6 +7,9 @@ __pycache__/
 .venv/
 venv/
 
+# Update-Stand (lokal)
+.version
+
 # Sync-Zwischendateien
 web/collection.json.tmp
 web/collection.json

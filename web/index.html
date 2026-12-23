@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=25">
+<link rel="stylesheet" href="style.css?v=27">
 </head>
 <body>
 
@@ -168,6 +168,7 @@
       <p class="wwho"><strong id="wWho"></strong><span id="wReleases"></span></p>
       <div class="wactions">
         <button class="wbtn primary" id="wSync">Sammlung laden</button>
+        <button class="wbtn" id="wPreviews" hidden>Vorschauen laden</button>
         <button class="wbtn" id="wChange">Anderer Account</button>
       </div>
     </div>
@@ -236,6 +237,7 @@
       <dl class="facts" id="dFacts"></dl>
       <h3 class="tracks-head">Tracklist <span id="dTrackCount"></span></h3>
       <p class="pv-note" id="dPvNote" hidden>Für dieses Release gibt es keine 30-Sekunden-Vorschau.</p>
+      <button class="pv-load" id="dPvLoad" type="button" hidden>Vorschauen für die Sammlung laden</button>
       <ol class="tracks" id="dTracks"></ol>
     </div>
   </div>
@@ -283,6 +285,6 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div id="printArea" aria-hidden="true"></div>
 
-<script src="app.js?v=25"></script>
+<script src="app.js?v=27"></script>
 </body>
 </html>

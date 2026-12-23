@@ -744,7 +744,7 @@ function previewsReady() {
 
 function loadPreviews() {
   if (PV.promise) return PV.promise;
-  PV.promise = fetch('previews.json', { cache: 'force-cache' })
+  PV.promise = fetch('previews.json', { cache: 'no-cache' })
     .then((r) => (r.ok ? r.json() : { byRelease: {} }))
     .then((data) => {
       PV.byRelease = (data && data.byRelease) || {};
@@ -953,6 +953,14 @@ async function decoratePreviews(album) {
   });
   if (note) note.hidden = found > 0;
   $('#dTracks').classList.toggle('has-pv', found > 0);
+  const noneAtAll = !Object.keys(PV.byRelease || {}).length;
+  if (note) {
+    note.textContent = noneAtAll
+      ? 'Für die Sammlung sind noch keine 30-Sekunden-Vorschauen geladen.'
+      : 'Für dieses Release gibt es keine 30-Sekunden-Vorschau.';
+  }
+  const loadBtn = $('#dPvLoad');
+  if (loadBtn) loadBtn.hidden = !(noneAtAll && !found && app.serverLocal);
   updatePreviewChip(album);
   syncPreviewUI();
 }
@@ -2402,6 +2410,8 @@ function renderWelcome(status) {
     $('#wWho').textContent = status.user || 'Discogs-Account';
     $('#wReleases').textContent = status.count ? ` · ${status.count} Alben lokal` : '';
     $('#wSync').textContent = status.count ? 'Sammlung aktualisieren' : 'Sammlung laden';
+    const pvBtn = $('#wPreviews');
+    if (pvBtn) pvBtn.hidden = !(status.count && !status.previewAlbums);
     wStep('result');
   } else {
     wStep('form');
@@ -2460,7 +2470,9 @@ function onJobDone(p) {
     $('#wFill').style.width = '100%';
     $('#wNote').textContent = p.name === 'demo'
       ? 'Demo-Daten liegen bereit – du kannst die Bibliothek ansehen.'
-      : 'Die Sammlung liegt jetzt lokal in web/collection.json.';
+      : p.name === 'previews'
+        ? 'Die Vorschauen liegen in web/previews.json und werden beim nächsten Öffnen geladen.'
+        : 'Die Sammlung liegt jetzt lokal in web/collection.json.';
     $('#wFinish').hidden = false;
     $('#wCancel').textContent = 'Schließen';
   } else {
@@ -2470,15 +2482,17 @@ function onJobDone(p) {
   }
 }
 
-async function startJob(path, body, stageText) {
+async function startJob(path, body, stageText, noteText) {
   wError('');
+  $('#welcome').hidden = false;
+  document.body.classList.add('welcome-open');
   $('#wStage').textContent = stageText;
   $('#wFill').style.width = '0%';
   $('#wBar').classList.add('indet');
   $('#wLog').textContent = '';
   $('#wFinish').hidden = true;
   $('#wCancel').textContent = 'Abbrechen';
-  $('#wNote').textContent = 'Der Fortschritt läuft hier live mit. Das Fenster kann offen bleiben.';
+  $('#wNote').textContent = noteText || 'Der Fortschritt läuft hier live mit. Das Fenster kann offen bleiben.';
   wStep('progress');
   try {
     const res = await API.post(path, body);
@@ -2518,6 +2532,13 @@ function bindWelcome() {
   });
 
   $('#wSync').addEventListener('click', () => startJob('api/sync', {}, 'Sammlung wird geladen …'));
+  const previewsNote = 'Die Vorschauen kommen von Apple Music (iTunes). Bei 3,2 s pro Anfrage dauert das für 500 Alben etwa 45 Minuten, für über 2500 Alben mehrere Stunden. Der Fortschritt läuft live mit, Abbrechen ist jederzeit möglich.';
+  const startPreviews = () => startJob('api/previews', {}, 'Vorschauen werden geladen …', previewsNote);
+  $('#wPreviews')?.addEventListener('click', startPreviews);
+  $('#dPvLoad')?.addEventListener('click', () => {
+    closeDetail();
+    startPreviews();
+  });
   $('#wDemo').addEventListener('click', () => startJob('api/demo', {}, 'Demo-Daten werden erzeugt …'));
   $('#wChange').addEventListener('click', () => {
     wStep('form');
@@ -2547,6 +2568,7 @@ async function init() {
   $('#search').value = app.query;
   bindWelcome();
   const status = await API.status();
+  app.serverLocal = !!(status && status.local);
   if (status && status.count === 0) {
     document.title = 'LP · Bibliothek – einrichten';
     return renderWelcome(status);

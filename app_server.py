@@ -225,7 +225,7 @@ class LocalServer(ThreadingHTTPServer):
 
 
 class Handler(SimpleHTTPRequestHandler):
-    server_version = "LPBiblothek/1.0"
+    server_version = "LPBiblothek/1.1"
 
     def log_message(self, fmt: str, *args) -> None:  # ruhiger Server, keine Tokengefahr
         text = fmt % args if args else str(fmt)
@@ -296,7 +296,7 @@ class Handler(SimpleHTTPRequestHandler):
                 "previews": PREVIEW_FILE.exists(),
                 "previewAlbums": (read_json(PREVIEW_FILE).get("meta") or {}).get("withPreview", 0),
                 "job": job,
-                "version": "1.0",
+                "version": "1.1",
             })
         if path == "/api/progress":
             if not JOB:

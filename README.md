@@ -82,12 +82,32 @@ web/collection.json   # Sammlung inkl. Tracklists, Formate, dominanter Farben
 web/covers/*.jpg      # lokal ausgelieferte Cover (max. 1100 px)
 ```
 
-## Vorschauen (optional)
+## Version aktualisieren
 
 ```bash
-python3 sync_previews.py                # alle Alben
-python3 sync_previews.py --limit 20     # Testlauf
-python3 sync_previews.py --retry-missed # Fehlschläge erneut versuchen
+update.cmd              # Windows: Doppelklick
+python update.py        # prüfen und aktualisieren
+python update.py --check  # nur nachsehen, ob es etwas Neues gibt
+```
+
+Das Skript holt nur den **Code** (Git-Checkout: `git pull --ff-only`, sonst das
+GitHub-Archiv) und lässt Sammlungsdaten unangetastet: `.env`, `web/collection.json`,
+`web/previews.json` und `web/covers/` werden nie überschrieben. Danach `start.cmd`
+schließen und neu starten, damit der Server den neuen Code lädt. Aktueller Stand steht in
+`VERSION` und `.version`.
+
+## Vorschauen (optional)
+
+Am einfachsten im Programm: Detailansicht öffnen – solange keine Vorschauen vorliegen,
+steht dort **„Vorschauen für die Sammlung laden"**. Der Lauf startet im Hintergrund, der
+Fortschritt erscheint im Einrichtungsfenster (abbrechbar). Danach die Seite neu laden.
+
+Alternativ auf der Kommandozeile:
+
+```bash
+python sync_previews.py                # alle Alben
+python sync_previews.py --limit 20     # Testlauf
+python sync_previews.py --retry-missed # Fehlschläge erneut versuchen
 ```
 
 Quelle ist die iTunes-Search-API (Apple Music): kein Key, keine Anmeldung, pro Track eine
@@ -131,6 +151,8 @@ lp-bibliothek/
 ├─ app_server.py            # lokaler Server + Einrichtungs-API (/api/connect, /api/sync …)
 ├─ sync.py                  # Discogs-Sync: Details, Cover, dominante Farben
 ├─ sync_previews.py         # 30-s-Vorschauen (iTunes Search API)
+├─ update.py / update.cmd   # Code-Update von GitHub, Daten bleiben erhalten
+├─ VERSION                  # Versionsnummer der Installation
 ├─ start.cmd / start.sh     # täglicher Start
 ├─ dev/make_fixture.py      # synthetische Demo-Daten
 ├─ docs/                    # Screenshots für diese README
