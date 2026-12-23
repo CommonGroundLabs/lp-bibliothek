@@ -146,11 +146,21 @@ def title_and_head(raw: str, key: str) -> tuple[str, str]:
     return re.sub(r"\s*=\s*[^=]*$", "", rest).strip(), norm(head)
 
 
+ENSEMBLE = ("quintet", "quartet", "trio", "sextet", "septet", "nonet", "band", "orchestra",
+            "arkestra", "ensemble", "group", "big band", "all stars", "allstars", "players",
+            "experience", "revue", "collective", "unit")
+
+
 def head_matches(head_key: str, key: str) -> bool:
+    """'Prince Buster' darf nicht als 'Prince' durchgehen – Bandsuffixe schon."""
     if not head_key:
         return True  # ohne "Artist - " kein Gegenbeweis
-    return (head_key == key or head_key.startswith(key + " ") or
-            head_key.endswith(" " + key) or f" {key} " in head_key)
+    if head_key == key:
+        return True
+    if head_key.startswith(key + " "):
+        rest = head_key[len(key) + 1:]
+        return any(w in rest for w in ENSEMBLE) or "featuring" in rest or "with" in rest
+    return False
 
 
 def missing_for(name: str, key: str, owned: set[str], cache: dict, refresh: bool) -> list[dict]:
