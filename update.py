@@ -14,7 +14,6 @@ Niemals überschrieben: .env, web/collection.json, web/previews.json, web/covers
 from __future__ import annotations
 
 import argparse
-import hashlib
 import io
 import json
 import os
@@ -41,10 +40,6 @@ KEEP_SUFFIX = (".log", ".pyc", ".tmp")
 
 def say(msg: str = "") -> None:
     print(msg, flush=True)
-
-
-def sha(data: bytes) -> str:
-    return hashlib.sha256(data).hexdigest()
 
 
 def version_tuple(v: str) -> tuple:
@@ -94,6 +89,35 @@ def keep(rel: str) -> bool:
     return rel.endswith(KEEP_SUFFIX)
 
 
+TEXT_EXT = (".py", ".js", ".css", ".html", ".md", ".json", ".cmd", ".bat", ".sh",
+            ".txt", ".example", ".yml", ".yaml", ".toml")
+TEXT_NAMES = {".gitignore", ".gitattributes", "VERSION"}
+
+
+def is_text(rel: str) -> bool:
+    name = rel.rsplit("/", 1)[-1]
+    return rel.endswith(TEXT_EXT) or name in TEXT_NAMES
+
+
+def same_content(rel: str, a: bytes, b: bytes) -> bool:
+    """Gleicht Textdateien mit anderem Zeilenende als identisch an."""
+    if a == b:
+        return True
+    if not is_text(rel):
+        return False
+    return a.replace(b"\r\n", b"\n") == b.replace(b"\r\n", b"\n")
+
+
+def newline_style(rel: str, data: bytes, current: bytes | None) -> bytes:
+    """Behält CRLF bei Batch-Dateien und dort, wo die lokale Datei CRLF nutzt."""
+    if not is_text(rel):
+        return data
+    wants_crlf = rel.lower().endswith((".cmd", ".bat")) or (current is not None and b"\r\n" in current)
+    if not wants_crlf:
+        return data
+    return data.replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
+
+
 def git_pull() -> int:
     git = shutil.which("git")
     if not git:
@@ -125,11 +149,11 @@ def copy_archive() -> tuple[int, list[str]]:
                 current = target.read_bytes()
             except OSError:
                 current = None
-            if current is not None and sha(current) == sha(data):
+            if current is not None and same_content(rel, current, data):
                 continue
             target.parent.mkdir(parents=True, exist_ok=True)
             try:
-                target.write_bytes(data)
+                target.write_bytes(newline_style(rel, data, current))
             except OSError as err:
                 say(f"  ! {rel}: {err} – läuft der Server noch? Bitte schließen und erneut versuchen.")
                 continue
