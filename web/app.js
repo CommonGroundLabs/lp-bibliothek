@@ -407,7 +407,7 @@ function flowBase() {
 }
 
 function stepFlow(delta) {
-  if (!app.view.length || !delta) return;
+  if (!app.view.length || !delta || flowDrag.active) return;
   const goal = Math.max(0, Math.min(app.view.length - 1, flowBase() + delta));
   if (goal === flowBase()) return;
   const flow = $('#flow');
@@ -441,6 +441,13 @@ function stepFlow(delta) {
     setIndex(goal);
   };
   flowAnim.raf = requestAnimationFrame(tick);
+}
+
+/* Fokus nach dem Schliessen eines Fensters zurueckgeben, statt auf <body> zu fallen */
+function focusBack(el) {
+  if (!el || !el.isConnected || el === document.body) return;
+  if (el.offsetParent === null && el.getClientRects().length === 0) return;
+  el.focus({ preventScroll: true });
 }
 
 let lastGlow = '';
@@ -1972,13 +1979,15 @@ function openStats() {
 
 function closeStats() {
   if ($('#stats').hidden) return;
+  const inside = $('#stats').contains(document.activeElement);
   $('#stats').hidden = true;
   if ($('#detail').hidden && !gig.open) document.body.style.overflow = '';
+  if (inside) focusBack($('#menuBtn'));
   wakeIdle();
 }
 
 /* ============================================================ Gig-Modus */
-const gig = { open: false, i: 0, lock: null, items: [], label: '', kind: 'set' };
+const gig = { open: false, i: 0, lock: null, items: [], label: '', kind: 'set', returnFocus: null };
 
 /* Der Gig-Modus braucht keine gefüllte Setliste mehr: er nimmt die aktive
    Setliste, sonst die gerade sichtbare Auswahl der Sammlung. */
@@ -2016,6 +2025,7 @@ function openGig() {
   }
   closePopovers();
   closeSetPanel();
+  gig.returnFocus = document.activeElement instanceof Element ? document.activeElement : null;
   gig.items = src.items;
   gig.label = src.label;
   gig.kind = src.kind;
@@ -2034,10 +2044,11 @@ function closeGig() {
   if (!gig.open) return;
   gig.open = false;
   $('#gig').hidden = true;
-  document.body.classList.remove('gig-open');
   releaseWakeLock();
   if (app.detailAlbum === null || $('#detail').hidden) document.body.style.overflow = '';
   syncPreviewUI();
+  focusBack(gig.returnFocus);
+  gig.returnFocus = null;
   wakeIdle();
 }
 
@@ -2833,10 +2844,12 @@ function openSetPanel() {
   setTimeout(renderFlow, 320);
 }
 function closeSetPanel() {
+  const inside = $('#setPanel').contains(document.activeElement);
   $('#setPanel').hidden = true;
   document.body.classList.remove('set-open');
   $('#setBtn').setAttribute('aria-expanded', 'false');
   setTimeout(renderFlow, 320);
+  if (inside) focusBack($('#setBtn'));
   wakeIdle();
 }
 const MODE_LABEL = { flow: 'Flow', grid: 'Raster', glass: 'Glas' };
@@ -3169,8 +3182,10 @@ async function openGaps() {
 }
 
 function closeGaps() {
+  const inside = $('#gaps').contains(document.activeElement);
   $('#gaps').hidden = true;
   document.body.classList.remove('gaps-open');
+  if (inside) focusBack($('#menuBtn'));
   wakeIdle();
 }
 

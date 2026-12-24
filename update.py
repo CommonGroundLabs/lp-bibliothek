@@ -9,7 +9,8 @@ Zwei Wege:
   * Ist der Ordner ein Git-Checkout (.git vorhanden), wird `git pull --ff-only` benutzt.
   * Sonst wird das aktuelle Archiv von GitHub geladen und nur Code-Dateien ersetzt.
 
-Niemals überschrieben: .env, web/collection.json, web/previews.json, web/covers/, Logs.
+Niemals überschrieben: .env, web/collection.json, web/previews.json, web/trivia.json,
+web/gaps.json und deren Caches, web/covers/, Logs.
 """
 from __future__ import annotations
 
@@ -32,7 +33,11 @@ ROOT = Path(__file__).resolve().parent
 # Sammlungsdaten und lokale Zustände: bleiben bei jedem Update unangetastet.
 KEEP_EXACT = {".env", ".version", ".env.local"}
 KEEP_DIRS = {"web/covers", "__pycache__", ".git", ".venv", "venv"}
-KEEP_FILES = {"web/collection.json", "web/previews.json"}
+KEEP_FILES = {
+    "web/collection.json", "web/previews.json",
+    "web/trivia.json", "web/trivia_cache.json",
+    "web/gaps.json", "web/gaps_cache.json",
+}
 KEEP_SUFFIX = (".log", ".pyc", ".tmp")
 
 

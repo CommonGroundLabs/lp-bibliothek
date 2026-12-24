@@ -330,11 +330,12 @@ def main() -> int:
             except RuntimeError as exc:
                 log(f"  Fehler bei {artist} – {title}: {exc}")
                 entry = cache.get(key) or {}
-            cache[key] = entry or {}
-            if entry:
-                note = "Wikipedia"
-            else:
-                note = "nichts gefunden"
+            if not entry.get("text"):
+                # Auch "nichts gefunden" merken, sonst fragt jeder Lauf dieselben
+                # Alben ohne Artikel erneut ab.
+                entry = {"none": True, "fetched": datetime.now().astimezone().isoformat(timespec="seconds")}
+            cache[key] = entry
+            note = "Wikipedia" if entry.get("text") else "nichts gefunden"
         if entry and entry.get("text"):
             by_release[key] = entry
             found += 1
