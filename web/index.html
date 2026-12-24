@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=29">
+<link rel="stylesheet" href="style.css?v=30">
 </head>
 <body>
 
@@ -39,12 +39,13 @@
       <button type="button" data-mode="grid" title="Raster" aria-label="Rasteransicht" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="1.6"/><rect x="13" y="3" width="8" height="8" rx="1.6"/><rect x="3" y="13" width="8" height="8" rx="1.6"/><rect x="13" y="13" width="8" height="8" rx="1.6"/></svg></button>
       <button type="button" data-mode="glass" title="Glas" aria-label="Glas-Ansicht" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.4"/><path d="M7.4 9.2c1.6-1.6 4.6-2.4 7.2-1.8"/></svg></button>
     </div>
-    <button class="btn" id="statsBtn" aria-label="Statistik"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span class="btn-label">Statistik</span></button>
-    <button class="btn" id="gapsBtn" aria-label="Lücken in der Sammlung"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.2"/><path d="M8.2 12h7.6"/></svg><span class="btn-label">Lücken</span></button>
     <button class="btn btn-set" id="setBtn" aria-expanded="false" aria-controls="setPanel" aria-label="Setlisten"><span class="ico">★</span><span class="btn-label">Setliste</span><span class="badge" id="setBadge">0</span></button>
     <button class="btn icon-only" id="themeBtn" aria-label="Hell-/Dunkelmodus umschalten" title="Hell/Dunkel" aria-pressed="false">
       <svg class="ico ico-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.4 5.4l1.6 1.6M17 17l1.6 1.6M18.6 5.4 17 7M7 17l-1.6 1.6"/></svg>
       <svg class="ico ico-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/></svg>
+    </button>
+    <button class="btn icon-only" id="menuBtn" aria-label="Weitere Ansichten und Werkzeuge" aria-haspopup="menu" aria-expanded="false" aria-controls="menuPanel" title="Mehr (☰)">
+      <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
     </button>
   </div>
 </header>
@@ -106,6 +107,27 @@
 <div class="panel panel-sort" id="sortPanel" hidden>
   <div class="panel-head"><h2>Sortieren</h2></div>
   <div class="panel-body" id="sortBody"></div>
+</div>
+
+<!-- Mehr-Menü (☰) -->
+<div class="panel menu-panel" id="menuPanel" hidden role="menu" aria-label="Mehr">
+  <div class="panel-body">
+    <button class="menuitem" id="gigMenuBtn" role="menuitem" type="button">
+      <span class="mi-ico" aria-hidden="true">★</span><span class="mi-txt">Gig-Modus</span><kbd>G</kbd>
+    </button>
+    <button class="menuitem" id="fsBtn" role="menuitem" type="button" aria-pressed="false">
+      <span class="mi-ico" aria-hidden="true">⛶</span><span class="mi-txt" id="fsLabel">Vollbild</span><kbd>F</kbd>
+    </button>
+    <button class="menuitem" id="gapsBtn" role="menuitem" type="button">
+      <span class="mi-ico" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.2"/><path d="M8.2 12h7.6"/></svg></span>
+      <span class="mi-txt">Lücken in der Sammlung</span>
+    </button>
+    <button class="menuitem" id="statsBtn" role="menuitem" type="button">
+      <span class="mi-ico" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></span>
+      <span class="mi-txt">Statistik</span>
+    </button>
+  </div>
+  <p class="menu-foot">← → blättern · Enter Details · P Vorschau · R Zufall · S Setliste · G Gig · F Vollbild</p>
 </div>
 
 <!-- Setlisten-Panel -->
@@ -336,6 +358,7 @@
       <span class="gig-pos" id="gigPos"></span>
       <span class="gig-nextlabel" id="gigNextLabel"></span>
     </div>
+    <button class="gig-nav gig-play" id="gigPlay" aria-label="30-Sekunden-Vorschau" aria-pressed="false" title="30 s reinhören"><span class="pv-ico" aria-hidden="true"></span></button>
     <button class="gig-nav" id="gigNextBtn" aria-label="Nächstes Album">›</button>
   </div>
 </div>
@@ -343,6 +366,6 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div id="printArea" aria-hidden="true"></div>
 
-<script src="app.js?v=29"></script>
+<script src="app.js?v=30"></script>
 </body>
 </html>

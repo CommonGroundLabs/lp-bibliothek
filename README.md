@@ -10,8 +10,12 @@ Sync-Skript (Python) + statische Seite (Vanilla JS) – **kein Backend, kein Bui
 
 ## Was drin ist
 
-- **Drei Ansichten** – Cover-Flow (ein Cover groß, Nachbarn perspektivisch gestaffelt),
-  Raster und eine Glas-Wand mit transluzenten Kacheln.
+- **Drei Ansichten** – Cover-Flow (ein Cover groß, Nachbarn perspektivisch gestaffelt,
+  Ziehen mit Zeiger/Finger und leichte Neigung zum Zeiger), Raster und eine Glas-Wand mit
+  transluzenten Kacheln.
+- **Hintergrund, der mitgeht** – die Leuchtflächen färben sich nach den dominanten Farben
+  des Albums, das gerade vorne steht, atmen langsam auf und ab und werden heller, während
+  eine Vorschau läuft.
 - **Detailansicht** – großes Cover, Tracklist mit Position/Dauer, Label, Katalognummer,
   Genre, Styles, Land, Format, Datum des Hinzufügens, Link zu Discogs.
 - **Suchen, filtern, sortieren** – Volltext über Artist/Titel/Label/Tracknamen; Filter für
@@ -20,14 +24,21 @@ Sync-Skript (Python) + statische Seite (Vanilla JS) – **kein Backend, kein Bui
 - **Setlisten für den Livemix** – mehrere benannte Listen, Drag & Drop, pro Eintrag BPM,
   Camelot-Key, Energie 1–5, Notiz und Trackauswahl; Gesamtdauer gegen ein Ziel,
   Energie-Kurve, Übergangsvorschläge, Export als Text/CSV/JSON, JSON-Import, Druckansicht.
-- **30-Sekunden-Vorschauen** pro Track (optional, siehe unten).
+- **30-Sekunden-Vorschauen** pro Track (optional, siehe unten) – in der Detailansicht, in
+  der Setliste (▷ je Eintrag) und im Gig-Modus.
 - **Lücken-Finder** – fehlende Studio-Alben der Künstler, von denen du am meisten hast,
   mit Cover, Jahr und Discogs-Link.
 - **YouTube-Link** pro Album in der Detailansicht (Suchlink, kein API-Key nötig).
 - **Spotify-Export** – aktuelle Setliste als private Playlist (OAuth/PKCE, optional).
 - **Hell- und Dunkelmodus** – Umschalter in der Kopfzeile, folgt sonst dem System.
 - **Statistik** – Alben, Tracks, Labels, Genres, Jahrzehnte, Zugänge pro Monat, Lücken.
-- **Gig-Modus** – Vollbild fürs Tablet am Pult, Wake Lock, Blättern per Wisch.
+- **Gig-Modus** – große Bühnenansicht fürs Tablet am Pult: Wake Lock, Blättern per Wisch,
+  Vorschau-Taste. Startet mit der aktiven Setliste, ohne Setliste mit der ganzen Sammlung
+  ab dem Album, das gerade vorne steht.
+- **Vollbildmodus** – `F` (oder ☰ → Vollbild): blendet die Kopfzeile aus, die bei
+  Mausbewegung kurz wieder erscheint.
+- **Aufgeräumte Kopfzeile** – Suche, Filter, Sortierung, Ansicht, Setliste, Hell/Dunkel und
+  ein ☰-Menü für Gig-Modus, Vollbild, Lücken-Finder und Statistik.
 - Läuft nach dem Sync **offline**; die Seite ist reines HTML/CSS/JS.
 
 ## Schnellstart
@@ -130,7 +141,7 @@ python sync_gaps.py --refresh  # alles neu von Discogs holen
 python sync_gaps.py --artists 30 --min 3
 ```
 
-Im Programm: Kopfzeile → **Lücken**. Solange keine Analyse existiert, steht dort
+Im Programm: **☰ → Lücken in der Sammlung**. Solange keine Analyse existiert, steht dort
 „Analyse starten"; danach zeigt die Ansicht je Künstler die fehlenden Studio-Alben
 (Cover, Jahr, Klick öffnet die Discogs-Master-Seite). Ergebnis liegt in `web/gaps.json`,
 die Discogs-Antworten im Cache `web/gaps_cache.json` (30 Tage gültig), damit ein zweiter
@@ -168,16 +179,19 @@ gibt es diesen Knopf nicht.
 
 | Aktion | Desktop | Mobil |
 |---|---|---|
-| blättern | ← → ↑ ↓, Mausrad, Klick auf Nachbarcover, Slider | Wischen |
+| blättern | ← → ↑ ↓, Mausrad, Klick auf Nachbarcover, Ziehen, Slider | Wischen |
 | Details | Klick aufs mittlere Cover, `Enter` | Tipp aufs Cover |
 | schließen | `Esc`, Klick außerhalb | Zurück / × |
 | Ansicht | Umschalter in der Kopfzeile (Flow · Raster · Glas) | dito |
 | Suche | Suchfeld (Artist, Titel, Label, Tracks) | Suchfeld |
 | Zufall | `R` oder „⤨ Zufall“ | Button |
 | Setlisten | `S` oder „Setliste“ | Button |
-| Filter | `F` | Button |
-| Vorschau | `P` oder `▷` am Track | `▷` |
-| Lücken | Kopfzeile „Lücken" | Button |
+| Filter | Button „Filter“ in der Kopfzeile | Button |
+| Vorschau | `P` oder `▷` am Track/Setlisteneintrag | `▷` |
+| Gig-Modus | `G` oder ☰ → Gig-Modus | ☰ → Gig-Modus |
+| Vollbild | `F` oder ☰ → Vollbild | ☰ → Vollbild |
+| Lücken | ☰ → Lücken in der Sammlung | ☰ → Lücken |
+| Statistik | ☰ → Statistik | ☰ → Statistik |
 | Hell/Dunkel | Mond/Sonne in der Kopfzeile | dito |
 
 Eigene Notizen (Setlisten, BPM/Key/Energie, Tags) bleiben im `localStorage` des Browsers und

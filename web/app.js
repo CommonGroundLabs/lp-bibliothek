@@ -39,6 +39,15 @@ function slug(s) {
   return norm(s).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'setliste';
 }
 
+/* 'rgb(r,g,b)' aus '#rrggbb' – fuer die dynamische Akzentfarbe der Oberflaeche */
+function rgbTuple(hex) {
+  const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(hex || '').trim());
+  if (!m) return null;
+  let h = m[1];
+  if (h.length === 3) h = h.split('').map((c) => c + c).join('');
+  return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+}
+
 function download(name, text, type) {
   const blob = new Blob([text], { type: type || 'text/plain;charset=utf-8' });
   const url = URL.createObjectURL(blob);
@@ -219,6 +228,10 @@ function buildFacets() {
 }
 
 /* ============================================================ Rendern: Buehne */
+/* Dynamik im Cover-Flow: Karten folgen dem Zeiger/Finger live mit, neigen sich
+   leicht zum Zeiger hin und rasten beim Loslassen ein. */
+const flowDrag = { active: false, id: null, x0: 0, y0: 0, dx: 0, moved: false, suppress: false };
+
 function resetFlow() {
   $('#flow').innerHTML = '';
   app.cards.clear();
@@ -257,6 +270,7 @@ function makeCard(pos) {
   }
   el.appendChild(media);
   el.addEventListener('click', () => {
+    if (flowDrag.suppress) return;
     const p = Number(el.dataset.pos);
     if (p === app.index) openDetail(app.view[p]);
     else setIndex(p);
@@ -306,7 +320,7 @@ function renderFlow() {
     const rot = o * -22;
     const z = -dist * 150;
     const op = Math.max(0, 1 - dist * 0.21);
-    el.style.transform = `translate(-50%,-50%) translate3d(${x}px,0,${z}px) rotateY(${rot}deg) scale(${scale})`;
+    el.style.transform = `translate(-50%,-50%) translate3d(calc(${x}px + var(--drag-x,0px)),0,${z}px) rotateY(calc(${rot}deg + var(--tilt-y,0deg))) rotateX(var(--tilt-x,0deg)) scale(${scale})`;
     el.style.opacity = op.toFixed(3);
     el.style.zIndex = String(100 - dist);
     el.style.filter = dist ? `brightness(${(1 - dist * 0.16).toFixed(2)}) saturate(${(1 - dist * 0.18).toFixed(2)})` : 'none';
@@ -330,6 +344,18 @@ function updateGlow(album) {
   $('.glow-a').style.backgroundColor = a;
   $('.glow-b').style.backgroundColor = b;
   $('.glow-c').style.backgroundColor = d;
+
+  /* Akzentfarbe fuer Glas-Hintergrund, Fortschrittsbalken und Badges:
+     die Oberflaeche faerbt sich nach dem Album, das gerade vorne steht. */
+  const root = document.documentElement.style;
+  const set = (name, value) => value && root.setProperty(name, value);
+  set('--accent-a', a);
+  set('--accent-b', b);
+  set('--accent-c', d);
+  [[a, '--accent-a-soft', 0.16], [b, '--accent-b-soft', 0.11], [d, '--accent-c-soft', 0.10]].forEach(([hex, name, alpha]) => {
+    const rgb = rgbTuple(hex);
+    if (rgb) set(name, `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${alpha})`);
+  });
 }
 
 function updateNowPlaying() {
@@ -415,6 +441,8 @@ function renderCount() {
   badge.textContent = String(active);
   $('#filterBtn').setAttribute('aria-expanded', String(!$('#filterPanel').hidden));
   $('#sortBtn').setAttribute('aria-expanded', String(!$('#sortPanel').hidden));
+  const menuBtn = $('#menuBtn');
+  if (menuBtn) menuBtn.setAttribute('aria-expanded', String(!$('#menuPanel').hidden));
 }
 
 function renderFilterPanel(force) {
@@ -633,6 +661,7 @@ function openDetail(album, opts) {
   if (!album) return;
   app.detailAlbum = album;
   app.lastFocus = document.activeElement;
+  updateGlow(album);
   const overlay = $('#detail');
   const img = $('#dCover');
   const ph = $('#dPh');
@@ -785,6 +814,32 @@ function firstPreviewPos(album) {
   return Object.keys(entry.tracks)[0] || null;
 }
 
+/* Track eines Setlisten-Eintrags, sonst der erste spielbare Track des Albums */
+function previewPosForItem(item, album) {
+  if (!album) return null;
+  if (item && item.track != null) {
+    const pos = album.tracklist[item.track] && album.tracklist[item.track].position;
+    const key = String(item.track != null && pos != null ? pos : '');
+    if (key && previewFor(album, key)) return key;
+  }
+  return firstPreviewPos(album);
+}
+
+/* Vorschau zu einem Setlisten-/Gig-Eintrag starten (laedt previews.json bei Bedarf) */
+function playItemPreview(item, album) {
+  if (!item || !album) return;
+  const go = () => {
+    const pos = previewPosForItem(item, album);
+    if (!pos) {
+      toast('Keine Vorschau gefunden');
+      return;
+    }
+    togglePreview(album, pos);
+  };
+  if (previewsReady()) go();
+  else loadPreviews().then(go);
+}
+
 function pvAudio() {
   if (!PV.audio) {
     const a = new Audio();
@@ -846,10 +901,11 @@ function onPreviewTime() {
     $('#pvFill').style.width = `${(pct * 100).toFixed(2)}%`;
     $('#pvTime').textContent = `${pvClock(a.currentTime)} / ${pvClock(a.duration || 30)}`;
   }
-  ['#playBtn', '#dPlay', '#dockPlay'].forEach((sel) => {
+  ['#playBtn', '#dPlay', '#dockPlay', '#gigPlay'].forEach((sel) => {
     const el = document.querySelector(sel);
     if (el && el.classList.contains('pv-live')) el.style.setProperty('--p', pct.toFixed(3));
   });
+  $$('#setItems .splay.pv-live').forEach((el) => el.style.setProperty('--p', pct.toFixed(3)));
 }
 
 function togglePreview(album, pos) {
@@ -900,20 +956,46 @@ function toggleAlbumPreview(album) {
 function syncPreviewUI() {
   const cur = PV.current;
   const playing = !!(cur && PV.audio && !PV.audio.paused);
+  document.body.classList.toggle('audio-playing', playing);
+  const album = app.detailAlbum || app.view[app.index];
+  const onAlbum = !!(cur && album && cur.key === releaseKey(album));
   $$('#dTracks li').forEach((li) => {
-    const on = !!(cur && li.dataset.pos === cur.pos);
+    const on = !!(cur && album && cur.key === releaseKey(album) && li.dataset.pos === cur.pos);
     li.classList.toggle('pv-on', on);
     li.classList.toggle('pv-live', on && playing);
     if (!on) li.style.setProperty('--p', '0');
   });
-  const album = app.detailAlbum || app.view[app.index];
-  const onThisAlbum = !!(cur && album && cur.key === releaseKey(album));
   ['#playBtn', '#dPlay', '#dockPlay'].forEach((sel) => {
     const el = document.querySelector(sel);
     if (!el) return;
-    el.classList.toggle('pv-live', onThisAlbum && playing);
-    el.setAttribute('aria-pressed', String(onThisAlbum && playing));
+    el.classList.toggle('pv-live', onAlbum && playing);
+    el.setAttribute('aria-pressed', String(onAlbum && playing));
   });
+
+  /* Setliste: der Knopf am Eintrag zeigt Fortschritt und Pause-Zustand */
+  const set = activeSetlist();
+  $$('#setItems .splay').forEach((btn) => {
+    const item = set ? set.items[Number(btn.dataset.idx)] : null;
+    const a = item ? albumByKey(item.iid) : null;
+    const pos = item ? previewPosForItem(item, a) : null;
+    const on = !!(cur && a && cur.key === releaseKey(a) && pos && cur.pos === String(pos));
+    btn.classList.toggle('pv-on', on);
+    btn.classList.toggle('pv-live', on && playing);
+    btn.setAttribute('aria-pressed', String(on && playing));
+    if (!on) btn.style.setProperty('--p', '0');
+  });
+
+  /* Gig-Modus */
+  const gi = $('#gigPlay');
+  if (gi) {
+    const gItem = gig.open ? gig.items[gig.i] : null;
+    const gAlbum = gItem ? albumByKey(gItem.iid) : null;
+    const gPos = gItem ? previewPosForItem(gItem, gAlbum) : null;
+    const on = !!(cur && gAlbum && cur.key === releaseKey(gAlbum) && gPos && cur.pos === String(gPos));
+    gi.classList.toggle('pv-live', on && playing);
+    gi.setAttribute('aria-pressed', String(on && playing));
+  }
+
   const tog = $('#pvToggle');
   if (tog) {
     tog.classList.toggle('is-playing', playing);
@@ -932,6 +1014,8 @@ function updatePreviewChip(album) {
 
 function refreshPreviewButtons() {
   updatePreviewChip(app.detailAlbum || app.view[app.index]);
+  if (!$('#setPanel').hidden) renderSetItems();
+  if (gig.open) renderGig();
   syncPreviewUI();
 }
 
@@ -1359,6 +1443,10 @@ function renderSetItems() {
       ? a.tracklist.map((t, ti) => `<option value="${ti}"${item.track === ti ? ' selected' : ''}>${esc((t.position ? t.position + ' · ' : '') + t.title)}</option>`).join('')
       : '';
     const whole = a && albumDuration(a) ? ` · ${fmtDur(albumDuration(a))}` : '';
+    const hasPv = a && (!previewsReady() || !!previewPosForItem(item, a));
+    const play = hasPv
+      ? `<button class="splay" type="button" data-idx="${i}" aria-pressed="false" aria-label="30 Sekunden reinhören: ${name}" title="30 s reinhören"><span class="pv-ico" aria-hidden="true"></span></button>`
+      : '';
     return `<li class="sitem" draggable="true" data-idx="${i}">
       <span class="sthumb">${thumb}</span>
       <span class="sinfo">
@@ -1367,6 +1455,7 @@ function renderSetItems() {
         <select class="strack" data-idx="${i}" aria-label="Track für ${name}"><option value="">Ganzes Album${whole}</option>${trackOpts}</select>
         <input class="snote" data-idx="${i}" value="${esc(item.note || '')}" placeholder="BPM · Key · Track/Seite" aria-label="Notiz zu ${name}">
       </span>
+      ${play}
       <button class="sremove" data-idx="${i}" aria-label="${name} entfernen">×</button>
     </li>`;
   }).join('');
@@ -1709,11 +1798,21 @@ function closeStats() {
 }
 
 /* ============================================================ Gig-Modus */
-const gig = { open: false, i: 0, lock: null };
+const gig = { open: false, i: 0, lock: null, items: [], label: '', kind: 'set' };
+
+/* Der Gig-Modus braucht keine gefüllte Setliste mehr: er nimmt die aktive
+   Setliste, sonst die gerade sichtbare Auswahl der Sammlung. */
+function gigSource() {
+  const set = activeSetlist();
+  if (set && set.items.length) {
+    return { items: set.items, label: `${set.name} · ${set.items.length} ${set.items.length === 1 ? 'Album' : 'Alben'}`, kind: 'set' };
+  }
+  const items = app.view.map((a) => ({ iid: a.key, track: null, note: '' }));
+  return { items, label: `Sammlung · ${items.length} ${items.length === 1 ? 'Album' : 'Alben'}`, kind: 'view' };
+}
 
 function gigItems() {
-  const set = activeSetlist();
-  return set ? set.items : [];
+  return gig.items;
 }
 
 function requestWakeLock() {
@@ -1730,14 +1829,21 @@ function releaseWakeLock() {
 }
 
 function openGig() {
-  if (!gigItems().length) {
-    toast('Setliste ist leer');
+  const src = gigSource();
+  if (!src.items.length) {
+    toast('Keine Alben für den Gig-Modus');
     return;
   }
+  closePopovers();
   closeSetPanel();
+  gig.items = src.items;
+  gig.label = src.label;
+  gig.kind = src.kind;
+  /* Ohne Setliste startet der Gig bei dem Album, das gerade vorne steht */
+  gig.i = gig.kind === 'set' ? 0 : Math.max(0, Math.min(src.items.length - 1, app.index));
   gig.open = true;
-  gig.i = 0;
   $('#gig').hidden = false;
+  document.body.classList.add('gig-open');
   document.body.style.overflow = 'hidden';
   renderGig();
   requestWakeLock();
@@ -1748,13 +1854,16 @@ function closeGig() {
   if (!gig.open) return;
   gig.open = false;
   $('#gig').hidden = true;
+  document.body.classList.remove('gig-open');
   releaseWakeLock();
-  if (!app.detailAlbum) document.body.style.overflow = '';
+  if (app.detailAlbum === null || $('#detail').hidden) document.body.style.overflow = '';
+  syncPreviewUI();
 }
 
 function gigMove(step) {
   const n = gigItems().length;
   if (!n) return;
+  if (PV.current) stopPreview();
   gig.i = (gig.i + step + n) % n;
   renderGig();
 }
@@ -1791,15 +1900,80 @@ function renderGig() {
     ? [album.year || 'Jahr unbekannt', album.label, album.format, trackInfo, itemBpmKey(item)].filter(Boolean).join('  ·  ')
     : '';
   const note = $('#gigNote');
-  note.textContent = item.note || (album ? 'Keine Notiz – im Setlisten-Panel ergänzen' : '');
+  note.textContent = item.note || (gig.kind === 'set' ? 'Keine Notiz – im Setlisten-Panel ergänzen' : '');
   note.classList.toggle('is-empty', !item.note);
   $('#gigPos').textContent = `${gig.i + 1} / ${items.length}`;
-  const set = activeSetlist();
-  $('#gigSet').textContent = set ? `${set.name} · ${items.length} ${items.length === 1 ? 'Album' : 'Alben'}` : '';
+  $('#gigSet').textContent = gig.label;
   const next = items[(gig.i + 1) % items.length];
   const nextAlbum = albumByKey(next ? next.iid : '');
   $('#gigNextLabel').textContent = nextAlbum ? `nächstes: ${nextAlbum.artist} – ${nextAlbum.title}` : '';
+
+  const play = $('#gigPlay');
+  if (play) {
+    const pos = previewPosForItem(item, album);
+    play.hidden = !(album && pos);
+    play.classList.toggle('pv-live', false);
+    play.setAttribute('aria-pressed', 'false');
+  }
+  syncPreviewUI();
 }
+
+/* ============================================================ Vollbild */
+const fsIdle = { timer: 0 };
+
+function fsUi(on) {
+  document.body.classList.toggle('fs-mode', on);
+  const btn = $('#fsBtn');
+  const label = $('#fsLabel');
+  if (btn) btn.setAttribute('aria-pressed', String(on));
+  if (label) label.textContent = on ? 'Vollbild beenden' : 'Vollbild';
+  if (!on) {
+    document.body.classList.remove('fs-reveal', 'fs-idle');
+    clearTimeout(fsIdle.timer);
+  }
+}
+
+/* Kopfzeile in der Vollbildansicht kurz einblenden, dann wieder ausblenden */
+function wakeFs() {
+  if (!document.body.classList.contains('fs-mode')) return;
+  document.body.classList.add('fs-reveal');
+  document.body.classList.remove('fs-idle');
+  clearTimeout(fsIdle.timer);
+  fsIdle.timer = setTimeout(() => {
+    document.body.classList.remove('fs-reveal');
+    document.body.classList.add('fs-idle');
+  }, 2600);
+}
+
+async function toggleFullscreen() {
+  if (document.body.classList.contains('fs-fallback')) {
+    document.body.classList.remove('fs-fallback');
+    fsUi(false);
+    return;
+  }
+  if (document.fullscreenElement) {
+    try { await document.exitFullscreen(); } catch (err) { /* egal */ }
+    return;
+  }
+  const el = document.documentElement;
+  if (el.requestFullscreen) {
+    try {
+      await el.requestFullscreen({ navigationUI: 'hide' });
+      return;
+    } catch (err) { /* z. B. iOS: kein Vollbild fuer Seiten */ }
+  }
+  /* Rueckfallebene: Oberflaeche ausblenden, wenn der Browser kein Vollbild erlaubt */
+  document.body.classList.add('fs-fallback');
+  fsUi(true);
+  wakeFs();
+  toast('Vollbild nicht verfügbar – Oberfläche ausgeblendet');
+}
+
+document.addEventListener('fullscreenchange', () => {
+  const on = !!(document.fullscreenElement || document.body.classList.contains('fs-fallback'));
+  fsUi(on);
+  if (on) wakeFs();
+});
 
 /* ============================================================ Deep-Links */
 function setHash(album) {
@@ -1959,7 +2133,7 @@ function bindEvents() {
   $('#randomBtn').addEventListener('click', randomAlbum);
 
   /* Statistik */
-  $('#statsBtn').addEventListener('click', openStats);
+  $('#statsBtn').addEventListener('click', () => { closePopovers(); openStats(); });
   $('#statsClose').addEventListener('click', closeStats);
   $('#stats').addEventListener('click', (e) => {
     if (e.target.id === 'stats') closeStats();
@@ -1976,6 +2150,11 @@ function bindEvents() {
 
   /* Gig-Modus */
   $('#gigBtn').addEventListener('click', openGig);
+  $('#gigMenuBtn').addEventListener('click', openGig);
+  $('#gigPlay').addEventListener('click', () => {
+    const item = gig.open ? gig.items[gig.i] : null;
+    playItemPreview(item, item ? albumByKey(item.iid) : null);
+  });
   $('#gigClose').addEventListener('click', closeGig);
   $('#gigPrev').addEventListener('click', () => gigMove(-1));
   $('#gigNextBtn').addEventListener('click', () => gigMove(1));
@@ -2004,9 +2183,11 @@ function bindEvents() {
     if (e.key === 'Escape') {
       if (gig.open) return closeGig();
       if (!$('#stats').hidden) return closeStats();
+      if (!$('#gaps').hidden) return closeGaps();
       if (!$('#detail').hidden) return closeDetail();
       if (!$('#setPanel').hidden) return closeSetPanel();
-      if (!$('#filterPanel').hidden || !$('#sortPanel').hidden) return closePopovers();
+      if (!$('#filterPanel').hidden || !$('#sortPanel').hidden || !$('#menuPanel').hidden) return closePopovers();
+      if (document.body.classList.contains('fs-fallback') && document.body.classList.contains('fs-mode')) return toggleFullscreen();
       return;
     }
     if (gig.open) {
@@ -2025,6 +2206,14 @@ function bindEvents() {
     if ((e.key === 'p' || e.key === 'P') && !$('#detail').hidden) {
       e.preventDefault();
       return toggleAlbumPreview(app.detailAlbum);
+    }
+    if (e.key === 'f' || e.key === 'F') {
+      e.preventDefault();
+      return toggleFullscreen();
+    }
+    if ((e.key === 'g' || e.key === 'G') && $('#detail').hidden && $('#stats').hidden) {
+      e.preventDefault();
+      return openGig();
     }
     if (!$('#detail').hidden || !$('#stats').hidden) return;
     switch (e.key) {
@@ -2050,6 +2239,11 @@ function bindEvents() {
       case 'p':
       case 'P':
         e.preventDefault(); toggleAlbumPreview(app.detailAlbum || app.view[app.index]); break;
+      case 's':
+      case 'S':
+        e.preventDefault();
+        if ($('#setPanel').hidden) openSetPanel(); else closeSetPanel();
+        break;
       default: break;
     }
   });
@@ -2070,23 +2264,81 @@ function bindEvents() {
     }
   }, { passive: false });
 
-  /* Touch */
-  let touchX = 0, touchY = 0, touching = false;
-  const stage = $('#stage');
-  stage.addEventListener('touchstart', (e) => {
-    if (e.touches.length !== 1) return;
-    touchX = e.touches[0].clientX;
-    touchY = e.touches[0].clientY;
-    touching = true;
-  }, { passive: true });
-  stage.addEventListener('touchend', (e) => {
-    if (!touching) return;
-    touching = false;
-    const t = e.changedTouches[0];
-    const dx = t.clientX - touchX;
-    const dy = t.clientY - touchY;
-    if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy)) setIndex(app.index + (dx < 0 ? 1 : -1));
-  }, { passive: true });
+  /* Cover-Flow: Ziehen mit Zeiger/Finger (live mitlaufend) + Neigung zum Zeiger */
+  const flow = $('#flow');
+  flow.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    if (!$('#detail').hidden || gig.open) return;
+    flowDrag.active = true;
+    flowDrag.id = e.pointerId;
+    flowDrag.x0 = e.clientX;
+    flowDrag.y0 = e.clientY;
+    flowDrag.dx = 0;
+    flowDrag.moved = false;
+  });
+  window.addEventListener('pointermove', (e) => {
+    /* Vollbild: Kopfzeile bei Bewegung kurz zeigen */
+    if (document.body.classList.contains('fs-mode') && !document.body.classList.contains('fs-reveal')) wakeFs();
+
+    /* Neigung: die vordere Karte folgt leicht dem Zeiger */
+    if (app.mode === 'flow' && $('#detail').hidden && !gig.open) {
+      const card = app.cards.get(app.index);
+      if (card) {
+        const r = flow.getBoundingClientRect();
+        const inside = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+        if (inside) {
+          const nx = ((e.clientX - r.left) / r.width - 0.5) * 2;
+          const ny = ((e.clientY - r.top) / r.height - 0.5) * 2;
+          card.style.setProperty('--tilt-y', (nx * 4.5).toFixed(2) + 'deg');
+          card.style.setProperty('--tilt-x', (-ny * 3.2).toFixed(2) + 'deg');
+        } else {
+          card.style.setProperty('--tilt-y', '0deg');
+          card.style.setProperty('--tilt-x', '0deg');
+        }
+      }
+    }
+
+    if (!flowDrag.active || e.pointerId !== flowDrag.id) return;
+    const dx = e.clientX - flowDrag.x0;
+    const dy = e.clientY - flowDrag.y0;
+    if (!flowDrag.moved) {
+      if (Math.abs(dx) < 5) return;
+      if (Math.abs(dy) > Math.abs(dx) * 1.5) return;   // senkrechte Geste: nichts tun
+      flowDrag.moved = true;
+      flow.classList.add('flow-drag');
+      const card = app.cards.get(app.index);
+      if (card) {
+        card.style.setProperty('--tilt-y', '0deg');
+        card.style.setProperty('--tilt-x', '0deg');
+      }
+    }
+    flowDrag.dx = dx;
+    flow.style.setProperty('--drag-x', dx.toFixed(1) + 'px');
+  });
+  const endFlowDrag = () => {
+    if (!flowDrag.active) return;
+    flowDrag.active = false;
+    flowDrag.id = null;
+    flow.classList.remove('flow-drag');
+    flow.style.setProperty('--drag-x', '0px');
+    const dx = flowDrag.dx;
+    flowDrag.dx = 0;
+    if (!flowDrag.moved) return;
+    flowDrag.moved = false;
+    flowDrag.suppress = true;
+    setTimeout(() => { flowDrag.suppress = false; }, 90);
+    const threshold = Math.max(48, Math.min(170, app.cw * 0.2));
+    if (Math.abs(dx) > threshold) setIndex(app.index + (dx < 0 ? 1 : -1));
+  };
+  window.addEventListener('pointerup', endFlowDrag);
+  window.addEventListener('pointercancel', endFlowDrag);
+  flow.addEventListener('pointerleave', () => {
+    const card = app.cards.get(app.index);
+    if (card && !flowDrag.active) {
+      card.style.setProperty('--tilt-y', '0deg');
+      card.style.setProperty('--tilt-x', '0deg');
+    }
+  });
 
   /* Suche */
   let searchTimer = 0;
@@ -2117,6 +2369,8 @@ function bindEvents() {
   /* Panels */
   $('#filterBtn').addEventListener('click', () => togglePopover('filterPanel'));
   $('#sortBtn').addEventListener('click', () => togglePopover('sortPanel'));
+  $('#menuBtn').addEventListener('click', () => togglePopover('menuPanel'));
+  $('#fsBtn').addEventListener('click', () => { closePopovers(); toggleFullscreen(); });
   $('.viewswitch').addEventListener('click', (e) => {
     const b = e.target.closest('button[data-mode]');
     if (b) setMode(b.dataset.mode);
@@ -2133,6 +2387,7 @@ function bindEvents() {
     if (e.target instanceof Element && !e.target.isConnected) return;
     if (!$('#filterPanel').hidden && !$('#filterPanel').contains(e.target) && !$('#filterBtn').contains(e.target)) $('#filterPanel').hidden = true;
     if (!$('#sortPanel').hidden && !$('#sortPanel').contains(e.target) && !$('#sortBtn').contains(e.target)) $('#sortPanel').hidden = true;
+    if (!$('#menuPanel').hidden && !$('#menuPanel').contains(e.target) && !$('#menuBtn').contains(e.target)) $('#menuPanel').hidden = true;
     renderCount();
   });
 
@@ -2217,6 +2472,13 @@ function bindEvents() {
     toast('Setliste gelöscht');
   });
   $('#setItems').addEventListener('click', (e) => {
+    const pl = e.target.closest('.splay');
+    if (pl) {
+      const set = activeSetlist();
+      const item = set ? set.items[Number(pl.dataset.idx)] : null;
+      playItemPreview(item, item ? albumByKey(item.iid) : null);
+      return;
+    }
     const rm = e.target.closest('.sremove');
     if (rm) {
       const set = activeSetlist();
@@ -2304,15 +2566,15 @@ function bindEvents() {
 }
 
 function togglePopover(id) {
+  ['filterPanel', 'sortPanel', 'menuPanel'].forEach((p) => {
+    if (p !== id) $('#' + p).hidden = true;
+  });
   const el = $('#' + id);
-  const other = id === 'filterPanel' ? $('#sortPanel') : $('#filterPanel');
-  other.hidden = true;
   el.hidden = !el.hidden;
   renderCount();
 }
 function closePopovers() {
-  $('#filterPanel').hidden = true;
-  $('#sortPanel').hidden = true;
+  ['filterPanel', 'sortPanel', 'menuPanel'].forEach((p) => { $('#' + p).hidden = true; });
   renderCount();
 }
 function openSetPanel() {
@@ -2744,7 +3006,7 @@ async function spCreatePlaylist() {
 }
 
 function bindExtras() {
-  $('#gapsBtn').addEventListener('click', openGaps);
+  $('#gapsBtn').addEventListener('click', () => { closePopovers(); openGaps(); });
   $('#gapsClose').addEventListener('click', closeGaps);
   $('#gaps').addEventListener('click', (e) => {
     if (e.target === $('#gaps')) closeGaps();

@@ -38,15 +38,23 @@ a{color:inherit}
 :focus-visible{outline:2px solid var(--w85);outline-offset:3px;border-radius:4px}
 
 /* ---------------------------------------------------------- Hintergrund/Glow */
-.ambient{position:fixed;inset:0;z-index:0;overflow:hidden;pointer-events:none;transition:opacity .6s}
+.ambient{position:fixed;inset:0;z-index:0;overflow:hidden;pointer-events:none;transition:opacity .6s,filter .9s var(--ease)}
+body.audio-playing .ambient{filter:brightness(1.3) saturate(1.15)}
 .glow{
   position:absolute;border-radius:50%;filter:blur(90px);
-  opacity:.55;transition:background-color 560ms var(--ease),opacity 560ms var(--ease);
+  opacity:var(--glow-lo,.3);
+  transition:background-color 1100ms var(--ease),opacity 600ms var(--ease);
   background-color:#2a2a33;
+  animation:glowBreathe 12s ease-in-out infinite;
 }
-.glow-a{width:78vmin;height:78vmin;left:50%;top:44%;transform:translate(-50%,-50%)}
-.glow-b{width:52vmin;height:52vmin;left:16%;top:24%;opacity:.32}
-.glow-c{width:58vmin;height:58vmin;right:10%;bottom:6%;opacity:.28}
+/* Atmen: jeder Glow hellt auf und dimmt wieder ab – leicht versetzt */
+@keyframes glowBreathe{0%,100%{opacity:var(--glow-lo,.3)}50%{opacity:var(--glow-hi,.55)}}
+@keyframes glowScaleA{0%,100%{transform:translate(-50%,-50%) scale(1)}50%{transform:translate(-50%,-50%) scale(1.08)}}
+@keyframes glowScaleB{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(2%,3%) scale(1.12)}}
+@keyframes glowScaleC{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(-3%,-2%) scale(1.1)}}
+.glow-a{--glow-lo:.44;--glow-hi:.62;width:78vmin;height:78vmin;left:50%;top:44%;transform:translate(-50%,-50%);animation:glowBreathe 11s ease-in-out infinite,glowScaleA 19s ease-in-out infinite}
+.glow-b{--glow-lo:.22;--glow-hi:.4;width:52vmin;height:52vmin;left:16%;top:24%;animation:glowBreathe 15s ease-in-out infinite,glowScaleB 23s ease-in-out infinite}
+.glow-c{--glow-lo:.18;--glow-hi:.34;width:58vmin;height:58vmin;right:10%;bottom:6%;animation:glowBreathe 13s ease-in-out infinite,glowScaleC 21s ease-in-out infinite}
 .vignette{
   position:absolute;inset:0;
   background:
@@ -133,6 +141,9 @@ body.set-open .topbar{padding-right:calc(min(400px,100vw) + 18px)}
   will-change:transform,opacity;
   -webkit-tap-highlight-color:transparent;
 }
+/* Waehrend des Ziehens folgen die Karten ohne Uebergang direkt dem Finger/Zeiger */
+.flow.flow-drag .card{transition:none;cursor:grabbing}
+.flow.flow-drag{cursor:grabbing}
 .card-media{
   display:flex;align-items:center;justify-content:center;
   width:100%;height:100%;border-radius:5px;overflow:hidden;background:var(--ph);
@@ -235,8 +246,9 @@ input[type=range]::-moz-range-thumb{width:13px;height:13px;border:0;border-radiu
   position:fixed;inset:0;z-index:15;overflow-y:auto;
   padding:calc(var(--topbar) + 22px) 26px 132px;
   background:
-    radial-gradient(90% 60% at 18% 0%,rgba(120,140,255,.10),transparent 62%),
-    radial-gradient(80% 55% at 86% 12%,rgba(255,170,120,.09),transparent 60%);
+    radial-gradient(90% 60% at 18% 0%,var(--accent-a-soft,rgba(120,140,255,.10)),transparent 62%),
+    radial-gradient(80% 55% at 86% 12%,var(--accent-b-soft,rgba(255,170,120,.09)),transparent 60%);
+  transition:background .8s var(--ease);
 }
 .glass[hidden]{display:none}
 .glass-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(206px,1fr));gap:26px 22px}
@@ -312,7 +324,7 @@ input[type=range]::-moz-range-thumb{width:13px;height:13px;border:0;border-radiu
 }
 .dock-actions button:hover{background:var(--w24)}
 
-body.glass-mode .glow{opacity:.66;filter:blur(110px)}
+body.glass-mode .glow{--glow-lo:.58;--glow-hi:.8;filter:blur(110px)}
 body.glass-mode .vignette{background:radial-gradient(125% 95% at 50% 25%,transparent 42%,rgba(var(--shade-rgb),.62) 100%)}
 
 /* ---------------------------------------------------------------- Panels */
@@ -535,7 +547,7 @@ body.glass-mode .vignette{background:radial-gradient(125% 95% at 50% 25%,transpa
 .tracks li.pv-on .tt{color:var(--ink)}
 .tracks li.pv-on::after{
   content:'';position:absolute;left:0;right:0;bottom:-1px;height:2px;border-radius:1px;
-  background:linear-gradient(90deg,#7fa8ff,#c3a4ff);
+  background:linear-gradient(90deg,var(--accent-a,#7fa8ff),var(--accent-c,#c3a4ff));
   transform:scaleX(var(--p,0));transform-origin:left;
 }
 .pv-note{font-size:11.5px;color:var(--dim);margin:0 0 10px}
@@ -550,7 +562,7 @@ body.glass-mode .vignette{background:radial-gradient(125% 95% at 50% 25%,transpa
 .chipbtn.pv-live::after{
   content:'';position:absolute;left:0;bottom:0;height:2px;border-radius:1px;
   width:calc(var(--p,0) * 100%);
-  background:linear-gradient(90deg,#7fa8ff,#c3a4ff);
+  background:linear-gradient(90deg,var(--accent-a,#7fa8ff),var(--accent-c,#c3a4ff));
 }
 
 /* Mini-Player: sichtbar, solange ein Clip läuft */
@@ -585,9 +597,16 @@ body.glass-mode .vignette{background:radial-gradient(125% 95% at 50% 25%,transpa
 }
 .pvbar-fill{
   position:absolute;left:0;bottom:0;height:2px;width:0;
-  background:linear-gradient(90deg,#7fa8ff,#c3a4ff);transition:width .2s linear;
+  background:linear-gradient(90deg,var(--accent-a,#7fa8ff),var(--accent-c,#c3a4ff));transition:width .2s linear;
 }
 body.glass-mode .pvbar{bottom:104px}
+/* Bei offener Setliste rutscht der Mini-Player mit in den freien Bereich */
+@media (min-width:761px){
+  body.set-open .pvbar{
+    left:calc((100vw - min(400px,100vw)) / 2);
+    width:min(520px,calc(100vw - min(400px,100vw) - 40px));
+  }
+}
 /* Platz freihalten, damit die Leiste nichts verdeckt */
 .stage,.grid,.glass{transition:padding-bottom .24s var(--ease)}
 body.pv-open .stage{padding-bottom:86px}
@@ -640,25 +659,24 @@ body.pv-open .glass{padding-bottom:200px}
   body.set-open .stage{padding-right:0}
   body.set-open .topbar{padding-right:10px}
   .topbar{
-    display:grid;grid-template-columns:auto 1fr auto auto auto auto;
+    display:grid;grid-template-columns:auto 1fr auto auto auto;
     grid-template-rows:auto auto;gap:6px 8px;height:82px;padding:7px 10px;align-items:center;
   }
   .brand{grid-area:1/1/2/2;gap:0}
   .brand-mark{padding:2px 5px;font-size:11px}
   .brand-count{display:none}
   .tools{display:contents}
-  .search{grid-area:1/2/2/6;min-width:0}
-  #themeBtn{grid-area:1/6/2/7;justify-self:end}
+  .search{grid-area:1/2/2/4;min-width:0}
+  #themeBtn{grid-area:1/4/2/5;justify-self:end}
+  #menuBtn{grid-area:1/5/2/6;justify-self:end}
   .search input{width:100%;min-width:0;font-size:12px;padding-left:30px;padding-top:7px;padding-bottom:7px}
   .search input:focus{width:100%}
   #filterBtn{grid-area:2/1/3/2;justify-self:start}
   #sortBtn{grid-area:2/2/3/3;justify-self:start}
   .viewswitch{grid-area:2/3/3/4;justify-self:start}
-  #gapsBtn{grid-area:2/4/3/5;justify-self:start}
-  #statsBtn{grid-area:2/5/3/6;justify-self:start}
-  #setBtn{grid-area:2/6/3/7;justify-self:end}
-  #filterBtn .btn-label,#setBtn .btn-label,#statsBtn .btn-label,#gapsBtn .btn-label{display:none}
-  #filterBtn .ico,#setBtn .ico,#statsBtn .ico,#gapsBtn .ico{display:inline-block}
+  #setBtn{grid-area:2/4/3/6;justify-self:end}
+  #filterBtn .btn-label,#setBtn .btn-label{display:none}
+  #filterBtn .ico,#setBtn .ico{display:inline-block}
   .btn{padding:6px 8px;font-size:11.5px;white-space:nowrap}
   .viewswitch{padding:2px}
   .viewswitch button{width:26px;height:22px}
@@ -1017,6 +1035,85 @@ body.is-scrolled .topbar{box-shadow:0 12px 30px -26px rgba(0,0,0,.9)}
 .gig{
   --ink:#ffffff;--ink-2:#dcdce4;--text:#e9e9ee;--muted:#9d9daa;--dim:#6f6f7c;
   --line:rgba(255,255,255,.09);--line-strong:rgba(255,255,255,.18);
-  --w07:rgba(255,255,255,.07);--w16:rgba(255,255,255,.16);
-  --w45:rgba(255,255,255,.45);--w62:rgba(255,255,255,.62);
+  --w0:rgba(255,255,255,0);--w025:rgba(255,255,255,.025);--w04:rgba(255,255,255,.04);
+  --w05:rgba(255,255,255,.05);--w06:rgba(255,255,255,.06);--w07:rgba(255,255,255,.07);
+  --w08:rgba(255,255,255,.08);--w09:rgba(255,255,255,.09);--w1:rgba(255,255,255,.1);
+  --w12:rgba(255,255,255,.12);--w14:rgba(255,255,255,.14);--w16:rgba(255,255,255,.16);
+  --w18:rgba(255,255,255,.18);--w2:rgba(255,255,255,.2);--w24:rgba(255,255,255,.24);
+  --w3:rgba(255,255,255,.3);--w32:rgba(255,255,255,.32);--w35:rgba(255,255,255,.35);
+  --w4:rgba(255,255,255,.4);--w45:rgba(255,255,255,.45);--w48:rgba(255,255,255,.48);
+  --w5:rgba(255,255,255,.5);--w55:rgba(255,255,255,.55);--w62:rgba(255,255,255,.62);
+  --w65:rgba(255,255,255,.65);--w7:rgba(255,255,255,.7);
 }
+
+/* ---------------------------------------------------------------- Mehr-Menü (☰) */
+.menu-panel{width:min(272px,calc(100vw - 24px))}
+.menu-panel .panel-body{padding:8px 8px 10px;display:flex;flex-direction:column;gap:2px}
+.menuitem{
+  display:flex;align-items:center;gap:10px;width:100%;padding:9px 10px;border-radius:8px;
+  border:1px solid transparent;background:none;color:var(--ink-2);
+  font-size:13px;text-align:left;cursor:pointer;transition:background .15s,color .15s,border-color .15s;
+}
+.menuitem:hover{background:var(--w06);color:var(--ink)}
+.menuitem:focus-visible{outline:2px solid var(--w48);outline-offset:1px}
+.menuitem[aria-pressed="true"]{background:var(--w1);border-color:var(--line);color:var(--ink)}
+.menuitem .mi-ico{width:18px;flex:none;display:grid;place-items:center;color:var(--muted);font-size:13px}
+.menuitem .mi-ico svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round}
+.menuitem .mi-txt{flex:1;min-width:0}
+.menuitem kbd{
+  font:inherit;font-size:10px;letter-spacing:.06em;color:var(--dim);
+  padding:1px 5px;border:1px solid var(--line);border-radius:4px;background:var(--w04);
+}
+.menu-foot{margin:0;padding:9px 14px 11px;border-top:1px solid var(--line);font-size:10.5px;line-height:1.55;color:var(--dim)}
+
+/* ---------------------------------------------------------------- Vorschau in der Setliste */
+.sitem .splay{
+  position:relative;width:26px;height:26px;flex:none;padding:0;display:grid;place-items:center;
+  border:1px solid var(--w15);border-radius:50%;background:var(--w055);color:#c9c9d4;cursor:pointer;
+  transition:background .18s,color .18s,border-color .18s;
+}
+.sitem .splay:hover{background:var(--w16);color:var(--ink);border-color:var(--w3)}
+.sitem .splay .pv-ico{transform:scale(.78);margin-left:1px}
+.sitem .splay.pv-on{color:var(--ink);border-color:var(--accent-a,#7fa8ff);background:var(--w12)}
+.sitem .splay.pv-live .pv-ico{
+  width:6px;height:8px;margin-left:0;border:0;
+  background:linear-gradient(90deg,currentColor 0 36%,transparent 36% 64%,currentColor 64% 100%);
+}
+.sitem .splay.pv-live .pv-ico{transform:none}
+
+/* Vorschau im Gig-Modus */
+.gig-play{padding:0;color:var(--ink)}
+.gig-play .pv-ico{border-left-width:7px;border-top-width:5px;border-bottom-width:5px;margin-left:2px}
+.gig-play.pv-live .pv-ico{
+  width:10px;height:14px;margin-left:0;border:0;
+  background:linear-gradient(90deg,currentColor 0 36%,transparent 36% 64%,currentColor 64% 100%);
+}
+.gig-play[hidden]{display:none}
+
+/* ---------------------------------------------------------------- Vollbild */
+.topbar{transition:transform .35s var(--ease),opacity .3s var(--ease),box-shadow .2s var(--ease),background .25s var(--ease)}
+body.fs-mode .topbar{transform:translateY(-115%);opacity:0;pointer-events:none}
+body.fs-mode.fs-reveal .topbar{transform:none;opacity:1;pointer-events:auto}
+body.fs-mode .stage{padding-top:14px}
+body.fs-mode .grid,body.fs-mode .glass{padding-top:20px}
+body.fs-idle{cursor:none}
+
+/* ---------------------------------------------------------------- Hellmodus: Glas-Ansicht lesbar */
+/* Die Glasscheiben waren fest dunkel; im Hellmodus stand darauf dunkle Schrift. */
+:root[data-theme="light"] .gtile-cap{
+  background:rgba(255,255,255,.66);
+  border-color:rgba(18,18,26,.10);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.85),0 12px 28px -16px rgba(20,20,30,.35);
+}
+:root[data-theme="light"] .gtile:hover .gtile-cap,
+:root[data-theme="light"] .gtile:focus-visible .gtile-cap{background:rgba(255,255,255,.82)}
+:root[data-theme="light"] .glass-dock{
+  background:
+    linear-gradient(115deg,rgba(255,255,255,.7),rgba(255,255,255,.42) 38%,rgba(255,255,255,.42) 64%,rgba(255,255,255,.6)),
+    rgba(255,255,255,.55);
+  border-color:rgba(18,18,26,.10);border-top-color:rgba(255,255,255,.95);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.95),inset 0 -1px 0 rgba(18,18,26,.06),0 26px 60px -28px rgba(20,20,30,.45);
+}
+:root[data-theme="light"] .dock-actions button{background:rgba(18,18,26,.06);border-color:rgba(18,18,26,.16);color:var(--ink)}
+:root[data-theme="light"] .dock-actions button:hover{background:rgba(18,18,26,.13)}
+:root[data-theme="light"] .glass-dock{color:var(--text)}
