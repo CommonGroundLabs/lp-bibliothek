@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=34">
+<link rel="stylesheet" href="style.css?v=35">
 </head>
 <body>
 
@@ -117,6 +117,9 @@
     </button>
     <button class="menuitem" id="fsBtn" role="menuitem" type="button" aria-pressed="false">
       <span class="mi-ico" aria-hidden="true">⛶</span><span class="mi-txt" id="fsLabel">Vollbild</span><kbd>F</kbd>
+    </button>
+    <button class="menuitem" id="idleBtn" role="menuitem" type="button" aria-pressed="true">
+      <span class="mi-ico" aria-hidden="true">◐</span><span class="mi-txt">Idle-Ansicht (nur Cover)</span><span class="mi-state" id="idleState">An</span>
     </button>
     <button class="menuitem" id="gapsBtn" role="menuitem" type="button">
       <span class="mi-ico" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.2"/><path d="M8.2 12h7.6"/></svg></span>
@@ -366,6 +369,6 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div id="printArea" aria-hidden="true"></div>
 
-<script src="app.js?v=34"></script>
+<script src="app.js?v=35"></script>
 </body>
 </html>

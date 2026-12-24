@@ -1086,6 +1086,11 @@ body.is-scrolled .topbar{box-shadow:0 12px 30px -26px rgba(0,0,0,.9)}
   font:inherit;font-size:10px;letter-spacing:.06em;color:var(--dim);
   padding:1px 5px;border:1px solid var(--line);border-radius:4px;background:var(--w04);
 }
+.menuitem .mi-state{
+  font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);
+  min-width:26px;text-align:right;
+}
+.menuitem[aria-pressed="true"] .mi-state{color:var(--ink);font-weight:500}
 .menu-foot{margin:0;padding:9px 14px 11px;border-top:1px solid var(--line);font-size:10.5px;line-height:1.55;color:var(--dim)}
 
 /* ---------------------------------------------------------------- Vorschau in der Setliste */

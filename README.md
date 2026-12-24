@@ -19,7 +19,8 @@ Sync-Skript (Python) + statische Seite (Vanilla JS) – **kein Backend, kein Bui
   des Albums, das gerade vorne steht, wabern langsam durch den Farbkreis, atmen auf und
   ab und werden heller, während eine Vorschau läuft.
 - **Idle-Ansicht im Cover-Flow** – nach 9 Sekunden Ruhe verschwinden Kopfzeile, Titel und
-  Bedienelemente, nur die Cover bleiben. Jede Bewegung holt die Oberfläche zurück.
+  Bedienelemente, nur die Cover bleiben. Jede Bewegung holt die Oberfläche zurück;
+  abschalten lässt sie sich im ☰-Menü („Idle-Ansicht“), die Einstellung bleibt gespeichert.
 - **Detailansicht** – großes Cover, Tracklist mit Position/Dauer, Label, Katalognummer,
   Genre, Styles, Land, Format, Datum des Hinzufügens, Link zu Discogs.
 - **Suchen, filtern, sortieren** – Volltext über Artist/Titel/Label/Tracknamen; Filter für

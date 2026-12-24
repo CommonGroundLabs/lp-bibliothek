@@ -124,6 +124,7 @@ const app = {
   filters: { genre: [], style: [], label: [], decade: [], medium: [], tags: [] },
   mode: 'flow',
   meta: null,
+  idle: true,
   sets: [],
   activeSet: null,
   detailAlbum: null,
@@ -2094,7 +2095,7 @@ document.addEventListener('fullscreenchange', () => {
 const idle = { timer: 0, ms: 9000 };
 
 function idleAllowed() {
-  return app.mode === 'flow' && !gig.open && $('#detail').hidden && $('#stats').hidden
+  return app.idle && app.mode === 'flow' && !gig.open && $('#detail').hidden && $('#stats').hidden
     && $('#gaps').hidden && $('#setPanel').hidden
     && $('#filterPanel').hidden && $('#sortPanel').hidden && $('#menuPanel').hidden
     && !PV.current;
@@ -2108,7 +2109,26 @@ function setIdle(on) {
 function wakeIdle() {
   if (document.body.classList.contains('flow-idle')) setIdle(false);
   clearTimeout(idle.timer);
+  if (!app.idle) return;
   idle.timer = setTimeout(() => { if (idleAllowed()) setIdle(true); }, idle.ms);
+}
+
+/* Idle-Ansicht an/aus (☰-Menue), gilt dauerhaft fuer diesen Browser */
+function applyIdleUi() {
+  const btn = $('#idleBtn');
+  if (btn) btn.setAttribute('aria-pressed', String(app.idle));
+  const st = $('#idleState');
+  if (st) st.textContent = app.idle ? 'An' : 'Aus';
+}
+
+function setIdleEnabled(on) {
+  app.idle = !!on;
+  clearTimeout(idle.timer);
+  if (!app.idle) setIdle(false);
+  applyIdleUi();
+  saveUI();
+  if (app.idle) wakeIdle();
+  toast(app.idle ? 'Idle-Ansicht an' : 'Idle-Ansicht aus');
 }
 
 /* ============================================================ Deep-Links */
@@ -2160,6 +2180,7 @@ function saveUI() {
       filters: app.filters,
       mode: app.mode,
       activeSet: app.activeSet,
+      idle: app.idle,
       current: album ? album.key : null,
     }));
   } catch (err) { /* Speicher voll/gesperrt */ }
@@ -2180,6 +2201,7 @@ function restoreUI() {
     }
     if (raw.mode === 'grid' || raw.mode === 'glass') app.mode = raw.mode;
     if (raw.activeSet) app.activeSet = raw.activeSet;
+    if (raw.idle === false) app.idle = false;
     app.restoreCurrent = raw.current || null;
   } catch (err) { /* ignorieren */ }
 }
@@ -2529,6 +2551,7 @@ function bindEvents() {
   $('#sortBtn').addEventListener('click', () => togglePopover('sortPanel'));
   $('#menuBtn').addEventListener('click', () => togglePopover('menuPanel'));
   $('#fsBtn').addEventListener('click', () => { closePopovers(); toggleFullscreen(); });
+  $('#idleBtn').addEventListener('click', () => setIdleEnabled(!app.idle));
   $('.viewswitch').addEventListener('click', (e) => {
     const b = e.target.closest('button[data-mode]');
     if (b) setMode(b.dataset.mode);
@@ -3286,6 +3309,7 @@ async function init() {
   bindEvents();
   bindSetDnD();
   setMode(app.mode);
+  applyIdleUi();
   renderAll();
   if (app.mode === 'grid') renderGrid();
   updateStar();
