@@ -2388,10 +2388,12 @@ function bindEvents() {
     }
     flowDrag.dx = dx;
     /* Der Flow dreht sich mit: dx in Alben umrechnen und die Karten bei
-       krummen Positionen neu setzen. Am Rand gibt es Widerstand (Gummiband). */
+       krummen Positionen neu setzen. Das Minus dreht das Vorzeichen um, damit
+       die Cover dem Zeiger folgen (links ziehen = naechstes Cover kommt von rechts).
+       Am Rand gibt es Widerstand (Gummiband). */
     const step = Math.max(120, app.cw * 0.6);
-    let frac = dx / step;
-    if ((frac < 0 && app.index >= app.view.length - 1) || (frac > 0 && app.index <= 0)) frac *= 0.3;
+    let frac = -dx / step;
+    if ((frac > 0 && app.index >= app.view.length - 1) || (frac < 0 && app.index <= 0)) frac *= 0.3;
     frac = Math.max(-1, Math.min(1, frac));
     flowDrag.frac = frac;
     dragFlowTo(frac);
@@ -2408,7 +2410,7 @@ function bindEvents() {
     flowDrag.moved = false;
     flowDrag.suppress = true;
     setTimeout(() => { flowDrag.suppress = false; }, 120);
-    if (Math.abs(frac) > 0.2) setIndex(app.index + (frac < 0 ? 1 : -1));
+    if (Math.abs(frac) > 0.2) setIndex(app.index + (frac > 0 ? 1 : -1));
     else renderFlow();    // zurueckfedern
   };
   window.addEventListener('pointerup', endFlowDrag);
