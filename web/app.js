@@ -1494,6 +1494,59 @@ function activeSetlist() {
   return app.sets.find((s) => s.id === app.activeSet) || null;
 }
 
+/* Name einer Setliste inline abfragen (statt eines System-Dialogs) */
+const setNameState = { mode: '', back: null };
+
+function openSetName(mode) {
+  const row = $('#setNameRow');
+  const input = $('#setNameInput');
+  const ok = $('#setNameOk');
+  if (!row || !input || !ok) return;
+  const set = activeSetlist();
+  setNameState.mode = mode;
+  setNameState.back = document.activeElement instanceof Element ? document.activeElement : null;
+  row.hidden = false;
+  input.value = mode === 'rename' && set ? set.name : `Set ${app.sets.length + 1}`;
+  input.setAttribute('aria-label', mode === 'rename' ? 'Neuer Name der Setliste' : 'Name der neuen Setliste');
+  ok.textContent = mode === 'rename' ? 'Umbenennen' : 'Anlegen';
+  input.focus({ preventScroll: true });
+  input.select();
+}
+
+function closeSetName(refocus) {
+  const row = $('#setNameRow');
+  if (!row || row.hidden) return;
+  row.hidden = true;
+  setNameState.mode = '';
+  if (refocus) focusBack(setNameState.back || $('#setNew'));
+  setNameState.back = null;
+}
+
+function commitSetName() {
+  const input = $('#setNameInput');
+  const mode = setNameState.mode;
+  if (!mode || !input) return;
+  const value = input.value.trim();
+  if (!value) {
+    input.focus({ preventScroll: true });
+    return;
+  }
+  if (mode === 'new') {
+    const set = newSet(value);
+    app.sets.push(set);
+    app.activeSet = set.id;
+    toast('Setliste angelegt');
+  } else {
+    const set = activeSetlist();
+    if (set) set.name = value;
+  }
+  saveSets();
+  saveUI();
+  closeSetName(true);
+  renderSetItems();
+  updateStar();
+}
+
 function loadSets() {
   try {
     const raw = JSON.parse(localStorage.getItem(KEY_SETS) || 'null');
@@ -2691,33 +2744,31 @@ function bindEvents() {
 
   /* Setlisten */
   $('#setSelect').addEventListener('change', (e) => {
+    closeSetName(false);
     app.activeSet = e.target.value;
     saveSets();
     saveUI();
     renderSetItems();
     updateStar();
   });
-  $('#setNew').addEventListener('click', () => {
-    const name = prompt('Name der neuen Setliste:', `Set ${app.sets.length + 1}`);
-    if (name == null) return;
-    const set = newSet(name.trim() || `Set ${app.sets.length + 1}`);
-    app.sets.push(set);
-    app.activeSet = set.id;
-    saveSets();
-    renderSetItems();
-    updateStar();
-    toast('Setliste angelegt');
-  });
+  $('#setNew').addEventListener('click', () => openSetName('new'));
   $('#setRename').addEventListener('click', () => {
-    const set = activeSetlist();
-    if (!set) return;
-    const name = prompt('Neuer Name:', set.name);
-    if (name == null || !name.trim()) return;
-    set.name = name.trim();
-    saveSets();
-    renderSetItems();
+    if (activeSetlist()) openSetName('rename');
+  });
+  $('#setNameOk').addEventListener('click', commitSetName);
+  $('#setNameCancel').addEventListener('click', () => closeSetName(true));
+  $('#setNameInput').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      commitSetName();
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      closeSetName(true);
+    }
   });
   $('#setDelete').addEventListener('click', () => {
+    closeSetName(false);
     const set = activeSetlist();
     if (!set) return;
     if (!confirm(`Setliste „${set.name}“ mit ${set.items.length} Alben löschen?`)) return;
@@ -2845,6 +2896,7 @@ function openSetPanel() {
 }
 function closeSetPanel() {
   const inside = $('#setPanel').contains(document.activeElement);
+  closeSetName(false);
   $('#setPanel').hidden = true;
   document.body.classList.remove('set-open');
   $('#setBtn').setAttribute('aria-expanded', 'false');
