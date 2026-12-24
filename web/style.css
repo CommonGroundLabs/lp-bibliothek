@@ -149,8 +149,8 @@ body.set-open .topbar{padding-right:calc(min(400px,100vw) + 18px)}
   -webkit-tap-highlight-color:transparent;
 }
 /* Waehrend des Ziehens folgen die Karten ohne Uebergang direkt dem Finger/Zeiger */
-.flow.flow-drag .card{transition:none;cursor:grabbing}
-.flow.flow-drag{cursor:grabbing}
+.flow.flow-drag .card,.flow.flow-anim .card{transition:none;cursor:grabbing}
+.flow.flow-drag,.flow.flow-anim{cursor:grabbing}
 .card-media{
   display:flex;align-items:center;justify-content:center;
   width:100%;height:100%;border-radius:5px;overflow:hidden;background:var(--ph);

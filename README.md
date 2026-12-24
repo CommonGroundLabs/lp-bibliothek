@@ -12,7 +12,8 @@ Sync-Skript (Python) + statische Seite (Vanilla JS) – **kein Backend, kein Bui
 
 - **Drei Ansichten** – Cover-Flow (ein Cover groß, Nachbarn perspektivisch gestaffelt,
   Ziehen mit Zeiger/Finger dreht den Flow mit, die Cover drehen sich dabei mit, am Rand
-  gibt es Widerstand und beim Loslassen rastet er ein), Raster und eine Glas-Wand mit
+  gibt es Widerstand und beim Loslassen rastet er ein; Pfeiltasten, Mausrad und die
+  Pfeilknöpfe drehen ihn weich in derselben Bewegung weiter), Raster und eine Glas-Wand mit
   transluzenten Kacheln.
 - **Hintergrund, der mitgeht** – die Leuchtflächen färben sich nach den dominanten Farben
   des Albums, das gerade vorne steht, wabern langsam durch den Farbkreis, atmen auf und

@@ -268,10 +268,13 @@ function buildFacets() {
 const flowDrag = { active: false, id: null, x0: 0, y0: 0, dx: 0, moved: false, suppress: false };
 
 function resetFlow() {
+  stopFlowAnim();
   $('#flow').innerHTML = '';
   app.cards.clear();
   app.gridDirty = true;
   app.glassDirty = true;
+  flowAnim.center = app.index;
+  flowAnim.target = app.index;
 }
 
 function makeCard(pos) {
@@ -307,8 +310,8 @@ function makeCard(pos) {
   el.addEventListener('click', () => {
     if (flowDrag.suppress) return;
     const p = Number(el.dataset.pos);
-    if (p === app.index) openDetail(app.view[p]);
-    else setIndex(p);
+    if (p === flowBase() && !flowAnim.raf) openDetail(app.view[p]);
+    else stepFlow(p - flowBase());
   });
   return el;
 }
@@ -379,6 +382,64 @@ function layoutFlow(center) {
 /* Zieh-Anteil (in Alben) auf die Karten legen */
 function dragFlowTo(frac) {
   layoutFlow(app.index + frac);
+}
+
+/* Weicher Wechsel per Pfeiltaste, Rad oder Pfeilknopf: derselbe Weg wie beim
+   Ziehen, nur automatisch – der Flow dreht sich von der aktuellen Stellung
+   zum Ziel, die Cover wandern also genauso durch die Perspektive. */
+const flowAnim = { raf: 0, center: 0, target: 0 };
+
+function reduceMotion() {
+  return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+}
+
+function stopFlowAnim() {
+  if (flowAnim.raf) cancelAnimationFrame(flowAnim.raf);
+  flowAnim.raf = 0;
+  const flow = $('#flow');
+  if (flow) flow.classList.remove('flow-anim');
+}
+
+/* Stellung, von der ein Schritt ausgeht: laufendes Ziel, sonst die Auswahl */
+function flowBase() {
+  return flowAnim.raf ? flowAnim.target : app.index;
+}
+
+function stepFlow(delta) {
+  if (!app.view.length || !delta) return;
+  const goal = Math.max(0, Math.min(app.view.length - 1, flowBase() + delta));
+  if (goal === flowBase()) return;
+  const flow = $('#flow');
+  if (app.mode !== 'flow' || !flow) {
+    stopFlowAnim();
+    setIndex(goal);
+    return;
+  }
+  const from = flowAnim.raf ? flowAnim.center : app.index;
+  cancelAnimationFrame(flowAnim.raf);
+  flowAnim.target = goal;
+  flow.classList.add('flow-anim');
+  flowAnim.center = from;
+  const dist = Math.abs(goal - from);
+  /* Wer Bewegung reduziert haben will, bekommt nur einen kurzen Weg. */
+  const dur = reduceMotion() ? 150 : 380 + Math.min(320, dist * 230);
+  const ease = (p) => 1 - Math.pow(1 - p, 3);
+  const t0 = performance.now();
+  const tick = (now) => {
+    const p = Math.min(1, (now - t0) / dur);
+    flowAnim.center = from + (goal - from) * ease(p);
+    layoutFlow(flowAnim.center);
+    if (p < 1) {
+      flowAnim.raf = requestAnimationFrame(tick);
+      return;
+    }
+    flowAnim.raf = 0;
+    flowAnim.center = goal;
+    flow.classList.remove('flow-anim');
+    layoutFlow(goal);
+    setIndex(goal);
+  };
+  flowAnim.raf = requestAnimationFrame(tick);
 }
 
 let lastGlow = '';
@@ -465,6 +526,8 @@ function setIndex(i, opts) {
   updateGlow(app.view[next]);
   saveUI();
   wakeIdle();
+  flowAnim.center = next;
+  flowAnim.target = next;
   if (opts && opts.focus) {
     const card = app.cards.get(next);
     if (card) card.focus({ preventScroll: true });
@@ -2124,8 +2187,8 @@ function restoreUI() {
 /* ============================================================ Events */
 function bindEvents() {
   /* Navigation */
-  $('#prevBtn').addEventListener('click', () => setIndex(app.index - 1));
-  $('#nextBtn').addEventListener('click', () => setIndex(app.index + 1));
+  $('#prevBtn').addEventListener('click', () => stepFlow(-1));
+  $('#nextBtn').addEventListener('click', () => stepFlow(1));
   $('#dockPrev').addEventListener('click', () => setIndex(app.index - 1));
   $('#dockNext').addEventListener('click', () => setIndex(app.index + 1));
   $('#slider').addEventListener('input', (e) => setIndex(Number(e.target.value)));
@@ -2291,17 +2354,17 @@ function bindEvents() {
     if (!$('#detail').hidden || !$('#stats').hidden) return;
     switch (e.key) {
       case 'ArrowLeft':
-        e.preventDefault(); setIndex(app.index - 1); break;
+        e.preventDefault(); stepFlow(-1); break;
       case 'ArrowRight':
-        e.preventDefault(); setIndex(app.index + 1); break;
+        e.preventDefault(); stepFlow(1); break;
       case 'ArrowUp':
-        e.preventDefault(); setIndex(app.index - 1); break;
+        e.preventDefault(); stepFlow(-1); break;
       case 'ArrowDown':
-        e.preventDefault(); setIndex(app.index + 1); break;
+        e.preventDefault(); stepFlow(1); break;
       case 'PageUp':
-        e.preventDefault(); setIndex(app.index - 10); break;
+        e.preventDefault(); stepFlow(-10); break;
       case 'PageDown':
-        e.preventDefault(); setIndex(app.index + 10); break;
+        e.preventDefault(); stepFlow(10); break;
       case 'Home':
         e.preventDefault(); setIndex(0); break;
       case 'End':
@@ -2331,7 +2394,7 @@ function bindEvents() {
     if (now < wheelLock) return;
     wheelAcc += Math.abs(e.deltaY) > Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
     if (Math.abs(wheelAcc) > 55) {
-      setIndex(app.index + (wheelAcc > 0 ? 1 : -1));
+      stepFlow(wheelAcc > 0 ? 1 : -1);
       wheelAcc = 0;
       wheelLock = now + 260;
     }
@@ -2342,6 +2405,13 @@ function bindEvents() {
   flow.addEventListener('pointerdown', (e) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     if (!$('#detail').hidden || gig.open) return;
+    /* Laeuft gerade ein Tastenwechsel, bricht das Ziehen ihn ab und uebernimmt
+       die Stellung, die man sieht. */
+    if (flowAnim.raf) {
+      const at = Math.max(0, Math.min(app.view.length - 1, Math.round(flowAnim.center)));
+      stopFlowAnim();
+      setIndex(at);
+    }
     flowDrag.active = true;
     flowDrag.id = e.pointerId;
     flowDrag.x0 = e.clientX;
