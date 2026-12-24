@@ -11,11 +11,14 @@ Sync-Skript (Python) + statische Seite (Vanilla JS) – **kein Backend, kein Bui
 ## Was drin ist
 
 - **Drei Ansichten** – Cover-Flow (ein Cover groß, Nachbarn perspektivisch gestaffelt,
-  Ziehen mit Zeiger/Finger und leichte Neigung zum Zeiger), Raster und eine Glas-Wand mit
+  Ziehen mit Zeiger/Finger dreht den Flow mit, die Cover drehen sich dabei mit, am Rand
+  gibt es Widerstand und beim Loslassen rastet er ein), Raster und eine Glas-Wand mit
   transluzenten Kacheln.
 - **Hintergrund, der mitgeht** – die Leuchtflächen färben sich nach den dominanten Farben
-  des Albums, das gerade vorne steht, atmen langsam auf und ab und werden heller, während
-  eine Vorschau läuft.
+  des Albums, das gerade vorne steht, wabern langsam durch den Farbkreis, atmen auf und
+  ab und werden heller, während eine Vorschau läuft.
+- **Idle-Ansicht im Cover-Flow** – nach 9 Sekunden Ruhe verschwinden Kopfzeile, Titel und
+  Bedienelemente, nur die Cover bleiben. Jede Bewegung holt die Oberfläche zurück.
 - **Detailansicht** – großes Cover, Tracklist mit Position/Dauer, Label, Katalognummer,
   Genre, Styles, Land, Format, Datum des Hinzufügens, Link zu Discogs.
 - **Suchen, filtern, sortieren** – Volltext über Artist/Titel/Label/Tracknamen; Filter für

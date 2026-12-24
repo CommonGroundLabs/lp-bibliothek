@@ -43,23 +43,30 @@ body.audio-playing .ambient{filter:brightness(1.3) saturate(1.15)}
 .glow{
   position:absolute;border-radius:50%;filter:blur(90px);
   opacity:var(--glow-lo,.3);
-  transition:background-color 1100ms var(--ease),opacity 600ms var(--ease);
+  transition:background-color 1600ms var(--ease),opacity 600ms var(--ease);
   background-color:#2a2a33;
   animation:glowBreathe 12s ease-in-out infinite;
 }
 /* Atmen: jeder Glow hellt auf und dimmt wieder ab – leicht versetzt */
 @keyframes glowBreathe{0%,100%{opacity:var(--glow-lo,.3)}50%{opacity:var(--glow-hi,.55)}}
-@keyframes glowScaleA{0%,100%{transform:translate(-50%,-50%) scale(1)}50%{transform:translate(-50%,-50%) scale(1.08)}}
-@keyframes glowScaleB{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(2%,3%) scale(1.12)}}
-@keyframes glowScaleC{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(-3%,-2%) scale(1.1)}}
-.glow-a{--glow-lo:.44;--glow-hi:.62;width:78vmin;height:78vmin;left:50%;top:44%;transform:translate(-50%,-50%);animation:glowBreathe 11s ease-in-out infinite,glowScaleA 19s ease-in-out infinite}
-.glow-b{--glow-lo:.22;--glow-hi:.4;width:52vmin;height:52vmin;left:16%;top:24%;animation:glowBreathe 15s ease-in-out infinite,glowScaleB 23s ease-in-out infinite}
-.glow-c{--glow-lo:.18;--glow-hi:.34;width:58vmin;height:58vmin;right:10%;bottom:6%;animation:glowBreathe 13s ease-in-out infinite,glowScaleC 21s ease-in-out infinite}
+@keyframes glowScaleA{0%,100%{transform:translate(-50%,-50%) scale(1)}50%{transform:translate(-50%,-50%) scale(1.1)}}
+@keyframes glowScaleB{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(2%,3%) scale(1.14)}}
+@keyframes glowScaleC{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(-3%,-2%) scale(1.12)}}
+/* Farb-Wabern: der Farbeindruck wandert langsam um den Farbkreis und zurueck */
+@keyframes glowHueA{0%,100%{filter:blur(90px) hue-rotate(0deg)}50%{filter:blur(90px) hue-rotate(34deg)}}
+@keyframes glowHueB{0%,100%{filter:blur(90px) hue-rotate(0deg)}50%{filter:blur(90px) hue-rotate(-42deg)}}
+@keyframes glowHueC{0%,100%{filter:blur(90px) hue-rotate(0deg)}50%{filter:blur(90px) hue-rotate(48deg)}}
+@keyframes glowHueGlassA{0%,100%{filter:blur(110px) hue-rotate(0deg)}50%{filter:blur(110px) hue-rotate(34deg)}}
+@keyframes glowHueGlassB{0%,100%{filter:blur(110px) hue-rotate(0deg)}50%{filter:blur(110px) hue-rotate(-42deg)}}
+@keyframes glowHueGlassC{0%,100%{filter:blur(110px) hue-rotate(0deg)}50%{filter:blur(110px) hue-rotate(48deg)}}
+.glow-a{--glow-lo:.5;--glow-hi:.86;width:104vmin;height:104vmin;left:50%;top:44%;transform:translate(-50%,-50%);animation:glowBreathe 9s ease-in-out infinite,glowScaleA 19s ease-in-out infinite,glowHueA 37s ease-in-out infinite}
+.glow-b{--glow-lo:.3;--glow-hi:.6;width:66vmin;height:66vmin;left:12%;top:18%;animation:glowBreathe 13s ease-in-out infinite,glowScaleB 23s ease-in-out infinite,glowHueB 29s ease-in-out infinite}
+.glow-c{--glow-lo:.26;--glow-hi:.54;width:70vmin;height:70vmin;right:8%;bottom:4%;animation:glowBreathe 11s ease-in-out infinite,glowScaleC 21s ease-in-out infinite,glowHueC 43s ease-in-out infinite}
 .vignette{
   position:absolute;inset:0;
   background:
-    radial-gradient(120% 90% at 50% 40%,transparent 35%,rgba(var(--shade-rgb),.72) 100%),
-    linear-gradient(180deg,rgba(var(--shade-rgb),.92) 0%,rgba(var(--shade-rgb),.15) 18%,rgba(var(--shade-rgb),.15) 60%,rgba(var(--shade-rgb),.95) 100%);
+    radial-gradient(120% 90% at 50% 40%,transparent 42%,rgba(var(--shade-rgb),.6) 100%),
+    linear-gradient(180deg,rgba(var(--shade-rgb),.78) 0%,rgba(var(--shade-rgb),.08) 16%,rgba(var(--shade-rgb),.08) 64%,rgba(var(--shade-rgb),.86) 100%);
 }
 
 /* ---------------------------------------------------------------- Topbar */
@@ -130,12 +137,12 @@ body.set-open .topbar{padding-right:calc(min(400px,100vw) + 18px)}
 .flow{
   position:relative;flex:1;width:100%;min-height:0;
   perspective:1800px;perspective-origin:50% 48%;
-  transform-style:preserve-3d;touch-action:pan-y;
+  transform-style:preserve-3d;touch-action:pan-y;cursor:grab;
 }
 .card{
   position:absolute;left:50%;top:50%;
   width:var(--cw,340px);height:var(--cw,340px);
-  padding:0;border:0;background:none;cursor:pointer;
+  padding:0;border:0;background:none;cursor:grab;
   transform-style:preserve-3d;
   transition:transform .62s var(--ease),opacity .5s var(--ease),filter .5s var(--ease);
   will-change:transform,opacity;
@@ -324,7 +331,10 @@ input[type=range]::-moz-range-thumb{width:13px;height:13px;border:0;border-radiu
 }
 .dock-actions button:hover{background:var(--w24)}
 
-body.glass-mode .glow{--glow-lo:.58;--glow-hi:.8;filter:blur(110px)}
+body.glass-mode .glow{--glow-lo:.62;--glow-hi:.92}
+body.glass-mode .glow-a{animation:glowBreathe 9s ease-in-out infinite,glowScaleA 19s ease-in-out infinite,glowHueGlassA 37s ease-in-out infinite}
+body.glass-mode .glow-b{animation:glowBreathe 13s ease-in-out infinite,glowScaleB 23s ease-in-out infinite,glowHueGlassB 29s ease-in-out infinite}
+body.glass-mode .glow-c{animation:glowBreathe 11s ease-in-out infinite,glowScaleC 21s ease-in-out infinite,glowHueGlassC 43s ease-in-out infinite}
 body.glass-mode .vignette{background:radial-gradient(125% 95% at 50% 25%,transparent 42%,rgba(var(--shade-rgb),.62) 100%)}
 
 /* ---------------------------------------------------------------- Panels */
@@ -720,6 +730,15 @@ body.pv-open .glass{padding-bottom:200px}
     animation-duration:.001ms !important;animation-iteration-count:1 !important;
     transition-duration:.001ms !important;scroll-behavior:auto !important;
   }
+  /* Der Hintergrund darf auch bei reduzierter Bewegung langsam atmen und die
+     Farbe wechseln: das ist kein Bewegen von Inhalt, nur Licht und Farbe. */
+  body .glow{transition:background-color 2.4s linear !important}
+  body .glow-a{animation:glowBreathe 14s ease-in-out infinite,glowHueA 45s ease-in-out infinite !important}
+  body .glow-b{animation:glowBreathe 18s ease-in-out infinite,glowHueB 61s ease-in-out infinite !important}
+  body .glow-c{animation:glowBreathe 16s ease-in-out infinite,glowHueC 53s ease-in-out infinite !important}
+  body.glass-mode .glow-a{animation:glowBreathe 14s ease-in-out infinite,glowHueGlassA 45s ease-in-out infinite !important}
+  body.glass-mode .glow-b{animation:glowBreathe 18s ease-in-out infinite,glowHueGlassB 61s ease-in-out infinite !important}
+  body.glass-mode .glow-c{animation:glowBreathe 16s ease-in-out infinite,glowHueGlassC 53s ease-in-out infinite !important}
 }
 
 /* ---------------------------------------------------------------- Statistik */
@@ -983,6 +1002,9 @@ body.pv-open .glass{padding-bottom:200px}
   --w72:rgba(18,18,26,.74);--w85:rgba(18,18,26,.82);--w9:rgba(18,18,26,.86);
 }
 :root[data-theme="light"] body{background:var(--bg);color:var(--text)}
+/* Im Hellmodus bleibt der Glow zarter, sonst waescht die Farbe die helle Flaeche aus */
+:root[data-theme="light"] .glow{--glow-lo:.3;--glow-hi:.56}
+:root[data-theme="light"] body.glass-mode .glow{--glow-lo:.42;--glow-hi:.66}
 :root[data-theme="light"] .topbar{
   background:linear-gradient(180deg,rgba(246,244,240,.96),rgba(246,244,240,.6));
   border-bottom-color:var(--line);
@@ -1092,11 +1114,20 @@ body.is-scrolled .topbar{box-shadow:0 12px 30px -26px rgba(0,0,0,.9)}
 
 /* ---------------------------------------------------------------- Vollbild */
 .topbar{transition:transform .35s var(--ease),opacity .3s var(--ease),box-shadow .2s var(--ease),background .25s var(--ease)}
+body.flow-idle .topbar{transform:translateY(-115%);opacity:0;pointer-events:none}
 body.fs-mode .topbar{transform:translateY(-115%);opacity:0;pointer-events:none}
 body.fs-mode.fs-reveal .topbar{transform:none;opacity:1;pointer-events:auto}
 body.fs-mode .stage{padding-top:14px}
 body.fs-mode .grid,body.fs-mode .glass{padding-top:20px}
 body.fs-idle{cursor:none}
+
+/* ---------------------------------------------------------------- Idle im Cover-Flow: nur die Cover */
+.np,.scrub{transition:opacity .55s var(--ease),transform .55s var(--ease)}
+.arrow{transition:background .2s,color .2s,opacity .55s var(--ease),transform .55s var(--ease)}
+body.flow-idle .np,
+body.flow-idle .arrow,
+body.flow-idle .scrub{opacity:0;pointer-events:none;transform:translateY(10px)}
+body.flow-idle{cursor:none}
 
 /* ---------------------------------------------------------------- Hellmodus: Glas-Ansicht lesbar */
 /* Die Glasscheiben waren fest dunkel; im Hellmodus stand darauf dunkle Schrift. */

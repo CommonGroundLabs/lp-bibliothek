@@ -48,6 +48,41 @@ function rgbTuple(hex) {
   return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
 }
 
+/* Farbe fuer den Hintergrund-Glow: dunkle/schmutzige Toene anheben, damit die
+   Farbwechsel im Hintergrund wirklich sichtbar sind. */
+function vivid(hex) {
+  const rgb = rgbTuple(hex);
+  if (!rgb) return hex;
+  let [r, g, b] = rgb.map((v) => v / 255);
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const d = max - min;
+  let h = 0;
+  const l = (max + min) / 2;
+  let s = 0;
+  if (d) {
+    s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+    if (max === r) h = ((g - b) / d + (g < b ? 6 : 0)) * 60;
+    else if (max === g) h = ((b - r) / d + 2) * 60;
+    else h = ((r - g) / d + 4) * 60;
+  }
+  s = Math.min(1, Math.max(s, 0.78));
+  const L = Math.min(0.62, Math.max(0.46, l + 0.1));
+  const c = (1 - Math.abs(2 * L - 1)) * s;
+  const hp = h / 60;
+  const xx = c * (1 - Math.abs((hp % 2) - 1));
+  let rr = 0, gg = 0, bb = 0;
+  if (hp < 1) [rr, gg, bb] = [c, xx, 0];
+  else if (hp < 2) [rr, gg, bb] = [xx, c, 0];
+  else if (hp < 3) [rr, gg, bb] = [0, c, xx];
+  else if (hp < 4) [rr, gg, bb] = [0, xx, c];
+  else if (hp < 5) [rr, gg, bb] = [xx, 0, c];
+  else [rr, gg, bb] = [c, 0, xx];
+  const m = L - c / 2;
+  const to = (v) => Math.round(Math.max(0, Math.min(1, v + m)) * 255).toString(16).padStart(2, '0');
+  return `#${to(rr)}${to(gg)}${to(bb)}`;
+}
+
 function download(name, text, type) {
   const blob = new Blob([text], { type: type || 'text/plain;charset=utf-8' });
   const url = URL.createObjectURL(blob);
@@ -293,7 +328,8 @@ function renderFlow() {
   const maxOff = cw > 400 ? 4 : cw > 300 ? 3 : 2;
 
   const need = new Set();
-  for (let o = -maxOff; o <= maxOff; o++) {
+  /* Eine Karte mehr je Seite, damit beim Ziehen die naechste schon hereindreht */
+  for (let o = -(maxOff + 1); o <= maxOff + 1; o++) {
     const p = app.index + o;
     if (p >= 0 && p < app.view.length) need.add(p);
   }
@@ -311,26 +347,38 @@ function renderFlow() {
     }
   });
 
+  layoutFlow(app.index);
+}
+
+/* Karten anordnen. `center` darf krumm sein (app.index + Zieh-Anteil): dann
+   drehen sich die Cover waehrend des Ziehens mit, statt nur seitlich zu rutschen. */
+function layoutFlow(center) {
+  const cw = app.cw;
   app.cards.forEach((el, pos) => {
     const album = app.view[pos];
-    const o = pos - app.index;
+    const o = pos - center;
     const dist = Math.abs(o);
     const x = o * cw * 0.60;
     const scale = Math.max(0.5, 1 - dist * 0.14);
     const rot = o * -22;
     const z = -dist * 150;
     const op = Math.max(0, 1 - dist * 0.21);
-    el.style.transform = `translate(-50%,-50%) translate3d(calc(${x}px + var(--drag-x,0px)),0,${z}px) rotateY(calc(${rot}deg + var(--tilt-y,0deg))) rotateX(var(--tilt-x,0deg)) scale(${scale})`;
+    el.style.transform = `translate(-50%,-50%) translate3d(${x.toFixed(1)}px,0,${z.toFixed(1)}px) rotateY(calc(${rot.toFixed(2)}deg + var(--tilt-y,0deg))) rotateX(var(--tilt-x,0deg)) scale(${scale.toFixed(3)})`;
     el.style.opacity = op.toFixed(3);
-    el.style.zIndex = String(100 - dist);
-    el.style.filter = dist ? `brightness(${(1 - dist * 0.16).toFixed(2)}) saturate(${(1 - dist * 0.18).toFixed(2)})` : 'none';
-    el.classList.toggle('is-active', dist === 0);
+    el.style.zIndex = String(Math.round(100 - dist));
+    el.style.filter = dist > 0.05 ? `brightness(${(1 - dist * 0.16).toFixed(2)}) saturate(${(1 - dist * 0.18).toFixed(2)})` : 'none';
+    el.classList.toggle('is-active', dist < 0.5);
     el.dataset.offset = String(o);
-    el.setAttribute('aria-selected', dist === 0 ? 'true' : 'false');
-    el.tabIndex = dist === 0 ? 0 : -1;
+    el.setAttribute('aria-selected', dist < 0.5 ? 'true' : 'false');
+    el.tabIndex = dist < 0.5 ? 0 : -1;
     const kind = o === 0 ? 'aktuelle Auswahl, Details öffnen' : o < 0 ? 'vorheriges Album' : 'nächstes Album';
     el.setAttribute('aria-label', `${album.artist} – ${album.title}${album.year ? ` (${album.year})` : ''}, ${kind}`);
   });
+}
+
+/* Zieh-Anteil (in Alben) auf die Karten legen */
+function dragFlowTo(frac) {
+  layoutFlow(app.index + frac);
 }
 
 let lastGlow = '';
@@ -341,9 +389,9 @@ function updateGlow(album) {
   if (key === lastGlow) return;
   lastGlow = key;
   const [a, b = a, d = a] = c;
-  $('.glow-a').style.backgroundColor = a;
-  $('.glow-b').style.backgroundColor = b;
-  $('.glow-c').style.backgroundColor = d;
+  $('.glow-a').style.backgroundColor = vivid(a);
+  $('.glow-b').style.backgroundColor = vivid(b);
+  $('.glow-c').style.backgroundColor = vivid(d);
 
   /* Akzentfarbe fuer Glas-Hintergrund, Fortschrittsbalken und Badges:
      die Oberflaeche faerbt sich nach dem Album, das gerade vorne steht. */
@@ -416,6 +464,7 @@ function setIndex(i, opts) {
   updateNowPlaying();
   updateGlow(app.view[next]);
   saveUI();
+  wakeIdle();
   if (opts && opts.focus) {
     const card = app.cards.get(next);
     if (card) card.focus({ preventScroll: true });
@@ -761,6 +810,7 @@ function closeDetail() {
   clearHash();
   document.body.style.overflow = '';
   if (app.lastFocus && app.lastFocus.isConnected) app.lastFocus.focus({ preventScroll: true });
+  wakeIdle();
 }
 
 /* ============================================================ Vorschau: 30-Sekunden-Clips */
@@ -1795,6 +1845,7 @@ function closeStats() {
   if ($('#stats').hidden) return;
   $('#stats').hidden = true;
   if ($('#detail').hidden && !gig.open) document.body.style.overflow = '';
+  wakeIdle();
 }
 
 /* ============================================================ Gig-Modus */
@@ -1858,6 +1909,7 @@ function closeGig() {
   releaseWakeLock();
   if (app.detailAlbum === null || $('#detail').hidden) document.body.style.overflow = '';
   syncPreviewUI();
+  wakeIdle();
 }
 
 function gigMove(step) {
@@ -1974,6 +2026,27 @@ document.addEventListener('fullscreenchange', () => {
   fsUi(on);
   if (on) wakeFs();
 });
+
+/* ============================================================ Idle: nur die Cover */
+const idle = { timer: 0, ms: 9000 };
+
+function idleAllowed() {
+  return app.mode === 'flow' && !gig.open && $('#detail').hidden && $('#stats').hidden
+    && $('#gaps').hidden && $('#setPanel').hidden
+    && $('#filterPanel').hidden && $('#sortPanel').hidden && $('#menuPanel').hidden
+    && !PV.current;
+}
+
+function setIdle(on) {
+  document.body.classList.toggle('flow-idle', !!on);
+}
+
+/* Jede Bewegung nimmt den Idle-Zustand zurueck und startet die Uhr neu. */
+function wakeIdle() {
+  if (document.body.classList.contains('flow-idle')) setIdle(false);
+  clearTimeout(idle.timer);
+  idle.timer = setTimeout(() => { if (idleAllowed()) setIdle(true); }, idle.ms);
+}
 
 /* ============================================================ Deep-Links */
 function setHash(album) {
@@ -2274,6 +2347,7 @@ function bindEvents() {
     flowDrag.x0 = e.clientX;
     flowDrag.y0 = e.clientY;
     flowDrag.dx = 0;
+    flowDrag.frac = 0;
     flowDrag.moved = false;
   });
   window.addEventListener('pointermove', (e) => {
@@ -2281,7 +2355,7 @@ function bindEvents() {
     if (document.body.classList.contains('fs-mode') && !document.body.classList.contains('fs-reveal')) wakeFs();
 
     /* Neigung: die vordere Karte folgt leicht dem Zeiger */
-    if (app.mode === 'flow' && $('#detail').hidden && !gig.open) {
+    if (app.mode === 'flow' && $('#detail').hidden && !gig.open && !flowDrag.active) {
       const card = app.cards.get(app.index);
       if (card) {
         const r = flow.getBoundingClientRect();
@@ -2313,22 +2387,29 @@ function bindEvents() {
       }
     }
     flowDrag.dx = dx;
-    flow.style.setProperty('--drag-x', dx.toFixed(1) + 'px');
+    /* Der Flow dreht sich mit: dx in Alben umrechnen und die Karten bei
+       krummen Positionen neu setzen. Am Rand gibt es Widerstand (Gummiband). */
+    const step = Math.max(120, app.cw * 0.6);
+    let frac = dx / step;
+    if ((frac < 0 && app.index >= app.view.length - 1) || (frac > 0 && app.index <= 0)) frac *= 0.3;
+    frac = Math.max(-1, Math.min(1, frac));
+    flowDrag.frac = frac;
+    dragFlowTo(frac);
   });
   const endFlowDrag = () => {
     if (!flowDrag.active) return;
     flowDrag.active = false;
     flowDrag.id = null;
     flow.classList.remove('flow-drag');
-    flow.style.setProperty('--drag-x', '0px');
-    const dx = flowDrag.dx;
+    const frac = flowDrag.frac || 0;
     flowDrag.dx = 0;
+    flowDrag.frac = 0;
     if (!flowDrag.moved) return;
     flowDrag.moved = false;
     flowDrag.suppress = true;
-    setTimeout(() => { flowDrag.suppress = false; }, 90);
-    const threshold = Math.max(48, Math.min(170, app.cw * 0.2));
-    if (Math.abs(dx) > threshold) setIndex(app.index + (dx < 0 ? 1 : -1));
+    setTimeout(() => { flowDrag.suppress = false; }, 120);
+    if (Math.abs(frac) > 0.2) setIndex(app.index + (frac < 0 ? 1 : -1));
+    else renderFlow();    // zurueckfedern
   };
   window.addEventListener('pointerup', endFlowDrag);
   window.addEventListener('pointercancel', endFlowDrag);
@@ -2338,6 +2419,11 @@ function bindEvents() {
       card.style.setProperty('--tilt-y', '0deg');
       card.style.setProperty('--tilt-x', '0deg');
     }
+  });
+
+  /* Idle-Uhr: jede Aktivitaet holt Kopfzeile und Text zurueck, danach bleibt nur das Cover */
+  ['pointerdown', 'pointermove', 'wheel', 'keydown', 'touchstart', 'scroll', 'focusin'].forEach((ev) => {
+    window.addEventListener(ev, wakeIdle, { passive: true });
   });
 
   /* Suche */
@@ -2590,6 +2676,7 @@ function closeSetPanel() {
   document.body.classList.remove('set-open');
   $('#setBtn').setAttribute('aria-expanded', 'false');
   setTimeout(renderFlow, 320);
+  wakeIdle();
 }
 const MODE_LABEL = { flow: 'Flow', grid: 'Raster', glass: 'Glas' };
 
@@ -2617,6 +2704,7 @@ function setMode(mode) {
   }
   updateDock();
   saveUI();
+  wakeIdle();
 }
 
 /* ============================================================ Einrichtung (lokaler Server) */
@@ -2915,6 +3003,7 @@ async function openGaps() {
 function closeGaps() {
   $('#gaps').hidden = true;
   document.body.classList.remove('gaps-open');
+  wakeIdle();
 }
 
 /* ============================================================ Spotify */
