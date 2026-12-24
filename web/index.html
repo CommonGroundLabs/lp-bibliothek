@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=35">
+<link rel="stylesheet" href="style.css?v=36">
 </head>
 <body>
 
@@ -124,6 +124,10 @@
     <button class="menuitem" id="gapsBtn" role="menuitem" type="button">
       <span class="mi-ico" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.2"/><path d="M8.2 12h7.6"/></svg></span>
       <span class="mi-txt">Lücken in der Sammlung</span>
+    </button>
+    <button class="menuitem" id="triviaBtn" role="menuitem" type="button">
+      <span class="mi-ico" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5h9.5a4 4 0 0 1 4 4v11H9a4 4 0 0 1-4-4Z"/><path d="M9 9h5M9 12.5h5M9 16h3"/></svg></span>
+      <span class="mi-txt">Trivia zu Alben laden</span>
     </button>
     <button class="menuitem" id="statsBtn" role="menuitem" type="button">
       <span class="mi-ico" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></span>
@@ -268,6 +272,11 @@
       </div>
       <div class="suggest" id="dSuggest" hidden></div>
       <dl class="facts" id="dFacts"></dl>
+      <section class="trivia" id="dTrivia" hidden>
+        <h3 class="trivia-head">Hintergrund <a id="dTriviaSrc" class="trivia-src" target="_blank" rel="noopener noreferrer" hidden></a></h3>
+        <p class="trivia-text" id="dTriviaText"></p>
+        <button class="trivia-more" id="dTriviaMore" type="button" aria-expanded="false">mehr anzeigen</button>
+      </section>
       <h3 class="tracks-head">Tracklist <span id="dTrackCount"></span></h3>
       <p class="pv-note" id="dPvNote" hidden>Für dieses Release gibt es keine 30-Sekunden-Vorschau.</p>
       <button class="pv-load" id="dPvLoad" type="button" hidden>Vorschauen für die Sammlung laden</button>
@@ -369,6 +378,6 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div id="printArea" aria-hidden="true"></div>
 
-<script src="app.js?v=35"></script>
+<script src="app.js?v=36"></script>
 </body>
 </html>

@@ -47,10 +47,12 @@ WEB_DIR = ROOT / "web"
 DATA_FILE = WEB_DIR / "collection.json"
 PREVIEW_FILE = WEB_DIR / "previews.json"
 GAPS_FILE = WEB_DIR / "gaps.json"
+TRIVIA_FILE = WEB_DIR / "trivia.json"
 ENV_FILE = ROOT / ".env"
 SYNC_LOG = ROOT / "sync.log"
 PREVIEW_LOG = ROOT / "previews.log"
 GAPS_LOG = ROOT / "gaps.log"
+TRIVIA_LOG = ROOT / "trivia.log"
 
 USER_AGENT = "LPBiblothek/1.0 (+personal vinyl catalogue)"
 API_BASE = "https://api.discogs.com"
@@ -112,6 +114,13 @@ def read_json(path: Path) -> dict:
         return json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
         return {}
+
+
+def version() -> str:
+    try:
+        return (ROOT / "VERSION").read_text(encoding="utf-8").strip()
+    except OSError:
+        return ""
 
 
 def collection_info() -> dict:
@@ -188,7 +197,7 @@ class Job:
                 break
             m = re.search(r"^(\d+)/(\d+)\s*·", line)
             if m:
-                label = {"previews": "Vorschauen", "gaps": "Lücken"}.get(self.name, "Fortschritt")
+                label = {"previews": "Vorschauen", "gaps": "Lücken", "trivia": "Trivia"}.get(self.name, "Fortschritt")
                 done, total, stage = int(m.group(1)), int(m.group(2)), label
                 break
         pct = round(done / total * 100) if total else 0
@@ -309,12 +318,13 @@ class Handler(SimpleHTTPRequestHandler):
                 "generated": info["generated"],
                 "previews": PREVIEW_FILE.exists(),
                 "gaps": GAPS_FILE.exists(),
+                "trivia": TRIVIA_FILE.exists(),
                 "gapsUpdated": (read_json(GAPS_FILE).get("meta") or {}).get("generated_at", ""),
                 "spotifyConfigured": spotify.configured(),
                 "spotifyConnected": spotify.connected(),
                 "previewAlbums": (read_json(PREVIEW_FILE).get("meta") or {}).get("withPreview", 0),
                 "job": job,
-                "version": "1.2",
+                "version": version(),
             })
         if path == "/api/progress":
             if not JOB:
@@ -340,6 +350,8 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._start_previews()
             if path == "/api/gaps":
                 return self._start_gaps(body)
+            if path == "/api/trivia":
+                return self._start_trivia(body)
             if path == "/api/spotify/config":
                 return self._spotify_config(body)
             if path == "/api/spotify/login":
@@ -464,6 +476,18 @@ class Handler(SimpleHTTPRequestHandler):
         except (TypeError, ValueError):
             return self._json({"error": "Ungueltige Anzahl."}, 400)
         job = start_job("gaps", cmd, GAPS_LOG)
+        self._json({"ok": True, "job": job.progress()})
+
+    def _start_trivia(self, body: dict) -> None:
+        cmd = [sys.executable, "-u", str(ROOT / "sync_trivia.py")]
+        if body.get("refresh"):
+            cmd.append("--refresh")
+        try:
+            if body.get("limit"):
+                cmd.extend(["--limit", str(max(1, min(2000, int(body["limit"]))))])
+        except (TypeError, ValueError):
+            return self._json({"error": "Ungueltige Anzahl."}, 400)
+        job = start_job("trivia", cmd, TRIVIA_LOG)
         self._json({"ok": True, "job": job.progress()})
 
     def _spotify_config(self, body: dict) -> None:

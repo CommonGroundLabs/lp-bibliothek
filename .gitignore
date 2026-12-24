@@ -16,6 +16,8 @@ web/collection.json
 web/previews.json
 web/gaps.json
 web/gaps_cache.json
+web/trivia.json
+web/trivia_cache.json
 spotify.json
 web/covers/
 *.log

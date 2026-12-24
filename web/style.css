@@ -521,6 +521,31 @@ body.glass-mode .vignette{background:radial-gradient(125% 95% at 50% 25%,transpa
 .facts dt{color:var(--dim);letter-spacing:.05em;text-transform:uppercase;font-size:10.5px;white-space:nowrap}
 .facts dd{margin:0;color:var(--ink-2);line-height:1.45}
 .facts dd a{color:var(--ink-2)}
+/* --- Album-Trivia (Wikipedia) */
+.trivia{margin:0 0 22px;padding:13px 16px 12px;border:1px solid var(--line);border-radius:10px;background:var(--w025)}
+.trivia[hidden]{display:none}
+.trivia-head{
+  display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:0 0 7px;
+  font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);font-weight:500;
+}
+.trivia-src{
+  font-size:10.5px;letter-spacing:.02em;text-transform:none;color:var(--dim);text-decoration:none;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:60%;
+}
+.trivia-src:hover{color:var(--ink);text-decoration:underline}
+.trivia-src[hidden]{display:none}
+.trivia-text{
+  margin:0;font-size:13px;line-height:1.62;color:var(--ink-2);white-space:pre-line;
+  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;
+}
+.trivia.is-open .trivia-text{display:block;-webkit-line-clamp:unset;line-clamp:unset;overflow:visible}
+.trivia-more{
+  margin-top:9px;padding:0;border:0;background:none;font:inherit;font-size:12px;color:var(--muted);
+  cursor:pointer;text-decoration:underline;text-underline-offset:2px;
+}
+.trivia-more:hover{color:var(--ink)}
+.trivia-more[hidden]{display:none}
+.trivia-more:focus-visible{outline:2px solid var(--w48);outline-offset:2px;border-radius:3px}
 .tracks-head{
   font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);
   padding-bottom:9px;border-bottom:1px solid var(--line);margin-bottom:6px;font-weight:500;

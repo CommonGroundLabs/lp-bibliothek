@@ -33,6 +33,8 @@ Sync-Skript (Python) + statische Seite (Vanilla JS) – **kein Backend, kein Bui
   der Setliste (▷ je Eintrag) und im Gig-Modus.
 - **Lücken-Finder** – fehlende Studio-Alben der Künstler, von denen du am meisten hast,
   mit Cover, Jahr und Discogs-Link.
+- **Album-Trivia** in der Detailansicht – Entstehungsgeschichte, Aufnahme und Beteiligte
+  aus Wikipedia, zwei Zeilen mit „mehr anzeigen“ (siehe unten).
 - **YouTube-Link** pro Album in der Detailansicht (Suchlink, kein API-Key nötig).
 - **Spotify-Export** – aktuelle Setliste als private Playlist (OAuth/PKCE, optional).
 - **Hell- und Dunkelmodus** – Umschalter in der Kopfzeile, folgt sonst dem System.
@@ -157,6 +159,31 @@ Anzahl. Gefiltert wird grob: keine Kompilationen, Live-, Bootleg- oder Box-Set-A
 Bei sehr großen Diskografien (Yes, Genesis) bleibt der eine oder andere Live-Titel übrig –
 die Liste ist als Stöberhilfe gedacht, nicht als vollständige Diskografie.
 
+## Album-Trivia (Wikipedia)
+
+```bash
+python sync_trivia.py              # holt, was fehlt oder älter als 120 Tage ist
+python sync_trivia.py --limit 20   # erst mal 20 Alben
+python sync_trivia.py --refresh    # alles neu fragen
+python sync_trivia.py --lang en    # nur englischsprachige Wikipedia
+```
+
+Im Programm: **☰ → Trivia zu Alben laden** (läuft im Fortschrittsfenster, etwa eine Sekunde
+pro Album). Danach steht in der Detailansicht unter den Fakten ein Kasten „Hintergrund“:
+zwei Zeilen Entstehungsgeschichte, darunter **mehr anzeigen** / **weniger anzeigen** und
+rechts der Link auf den Wikipedia-Artikel.
+
+Woher die Texte kommen: gesucht wird in der deutschsprachigen, sonst in der
+englischsprachigen Wikipedia nach `<Artist> <Titel> Album`. Ein Treffer zählt nur, wenn das
+Lemma den Albumtitel trägt (Seiten zu Song, Single, Band oder Begriffsklärung werden
+verworfen) und der Artist im Artikeltext vorkommt. Gelesen werden nur die Abschnitte zu
+Hintergrund/Geschichte, Entstehung, Aufnahme, Produktion, Komposition, Besetzung bzw.
+Background, Recording, Composition, Personnel – **nicht** Rezeption, Charts, Tracklisten.
+Auf etwa 1500 Zeichen gekürzt, gespeichert in `web/trivia.json`, die Rohabfragen im Cache
+`web/trivia_cache.json` (120 Tage gültig). Kein API-Schlüssel, nur lesende Abfragen; die
+Texte stehen unter CC BY-SA 4.0 (Quelle wird in der Ansicht verlinkt). Gibt es keinen
+passenden Artikel, bleibt der Kasten weg.
+
 ## Spotify-Playlist aus der Setliste
 
 Einmalig einrichten (ca. 2 Minuten):
@@ -197,6 +224,7 @@ gibt es diesen Knopf nicht.
 | Vollbild | `F` oder ☰ → Vollbild | ☰ → Vollbild |
 | Lücken | ☰ → Lücken in der Sammlung | ☰ → Lücken |
 | Statistik | ☰ → Statistik | ☰ → Statistik |
+| Trivia | ☰ → Trivia zu Alben laden | dito |
 | Hell/Dunkel | Mond/Sonne in der Kopfzeile | dito |
 
 Eigene Notizen (Setlisten, BPM/Key/Energie, Tags) bleiben im `localStorage` des Browsers und
@@ -208,8 +236,8 @@ Nach dem Sync genügt der Ordner `web/` (HTML, CSS, JS, `collection.json`, `cove
 FTP/SFTP auf den Webspace kopieren, fertig. Kein PHP, kein Node, keine Datenbank.
 Relative Pfade funktionieren auch in einem Unterordner wie `https://example.org/lps/`.
 
-`collection.json`, `previews.json` und `covers/` sind bewusst **nicht** im Repo: sie gehören
-zur jeweiligen Sammlung.
+`collection.json`, `previews.json`, `trivia.json` und `covers/` sind bewusst **nicht** im Repo:
+sie gehören zur jeweiligen Sammlung.
 
 ## Struktur
 
@@ -220,6 +248,7 @@ lp-bibliothek/
 ├─ sync.py                  # Discogs-Sync: Details, Cover, dominante Farben
 ├─ sync_previews.py         # 30-s-Vorschauen (iTunes Search API)
 ├─ sync_gaps.py             # Lücken-Finder: fehlende Alben der Kern-Künstler
+├─ sync_trivia.py           # Album-Trivia aus Wikipedia (Entstehung, Besetzung)
 ├─ spotify.py               # Spotify-Export (OAuth/PKCE), nur lokal
 ├─ update.py / update.cmd   # Code-Update von GitHub, Daten bleiben erhalten
 ├─ VERSION                  # Versionsnummer der Installation

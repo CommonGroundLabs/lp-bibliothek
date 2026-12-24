@@ -769,6 +769,69 @@ function updateDock() {
   }
 }
 
+/* ============================================================ Trivia (Wikipedia) */
+const TRIV = { data: null, promise: null };
+
+async function loadTrivia(force) {
+  if (TRIV.data && !force) return TRIV.data;
+  if (!TRIV.promise || force) {
+    TRIV.promise = fetch('trivia.json', { cache: 'no-cache' })
+      .then((res) => (res.ok ? res.json() : null))
+      .catch(() => null)
+      .then((data) => {
+        TRIV.data = data && data.byRelease ? data : { byRelease: {} };
+        return TRIV.data;
+      });
+  }
+  return TRIV.promise;
+}
+
+function triviaFor(album) {
+  const map = (TRIV.data && TRIV.data.byRelease) || {};
+  return album ? map[String(album.release_id)] || null : null;
+}
+
+function renderTrivia(album) {
+  const box = $('#dTrivia');
+  const text = $('#dTriviaText');
+  const more = $('#dTriviaMore');
+  const src = $('#dTriviaSrc');
+  if (!box) return;
+  const entry = album ? triviaFor(album) : null;
+  if (!entry || !entry.text) {
+    box.hidden = true;
+    return;
+  }
+  box.hidden = false;
+  box.classList.remove('is-open');
+  text.textContent = entry.text;
+  more.textContent = 'mehr anzeigen';
+  more.setAttribute('aria-expanded', 'false');
+  if (entry.url) {
+    src.hidden = false;
+    src.href = entry.url;
+    src.textContent = 'Wikipedia ↗';
+    src.title = `${entry.source || 'Wikipedia'}${entry.page ? ` · ${entry.page}` : ''}`;
+    src.setAttribute('aria-label', `Quelle: Wikipedia${entry.page ? ` – ${entry.page}` : ''}`);
+  } else {
+    src.hidden = true;
+  }
+  /* „mehr anzeigen" nur, wenn der Text nicht in zwei Zeilen passt */
+  const check = () => {
+    if (box.hidden) return;
+    more.hidden = text.scrollHeight <= text.clientHeight + 4;
+  };
+  requestAnimationFrame(() => requestAnimationFrame(check));
+}
+
+function toggleTrivia() {
+  const box = $('#dTrivia');
+  const more = $('#dTriviaMore');
+  const open = box.classList.toggle('is-open');
+  more.textContent = open ? 'weniger anzeigen' : 'mehr anzeigen';
+  more.setAttribute('aria-expanded', String(open));
+}
+
 /* ============================================================ Detail */
 function openDetail(album, opts) {
   if (!album) return;
@@ -803,6 +866,8 @@ function openDetail(album, opts) {
   renderTracklist(album);
   renderTags();
   renderSuggestions();
+  renderTrivia(album);
+  loadTrivia().then(() => { if (app.detailAlbum === album) renderTrivia(album); });
 
   $('#dLink').href = album.discogs_url || `https://www.discogs.com/release/${album.release_id}`;
   const yt = $('#dYt');
@@ -2226,6 +2291,7 @@ function bindEvents() {
   $('#detail').addEventListener('click', (e) => {
     if (e.target.id === 'detail') closeDetail();
   });
+  $('#dTriviaMore').addEventListener('click', toggleTrivia);
 
   /* Vorschau */
   $('#playBtn').addEventListener('click', () => toggleAlbumPreview(app.view[app.index]));
@@ -2929,9 +2995,16 @@ function onJobDone(p) {
         ? 'Die Vorschauen liegen in web/previews.json und werden beim nächsten Öffnen geladen.'
         : p.name === 'gaps'
           ? 'Die Lücken-Analyse ist fertig – die Liste öffnet sich gleich.'
-          : 'Die Sammlung liegt jetzt lokal in web/collection.json.';
+          : p.name === 'trivia'
+            ? 'Die Trivia liegen in web/trivia.json und erscheinen in der Detailansicht.'
+            : 'Die Sammlung liegt jetzt lokal in web/collection.json.';
     $('#wFinish').hidden = false;
     $('#wCancel').textContent = 'Schließen';
+    if (p.name === 'trivia') {
+      loadTrivia(true).then(() => {
+        if (app.detailAlbum) renderTrivia(app.detailAlbum);
+      });
+    }
     if (p.name === 'gaps') {
       setTimeout(async () => {
         $('#welcome').hidden = true;
@@ -3211,6 +3284,12 @@ function bindExtras() {
   };
   $('#gapsRun').addEventListener('click', runGaps);
   $('#gapsRefresh').addEventListener('click', runGaps);
+
+  $('#triviaBtn').addEventListener('click', () => {
+    closePopovers();
+    startJob('api/trivia', {}, 'Trivia wird gesammelt …',
+      'Für jedes Album wird deutschsprachige (sonst englische) Wikipedia nach Entstehung, Aufnahme und Besetzung gefragt – etwa eine Sekunde pro Album.');
+  });
 
   $('#themeBtn').addEventListener('click', () => {
     const next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
