@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=38">
+<link rel="stylesheet" href="style.css?v=39">
 </head>
 <body>
 
@@ -154,6 +154,11 @@
     <button class="btn small primary" id="setNameOk" type="button">Anlegen</button>
     <button class="btn small" id="setNameCancel" type="button">Abbrechen</button>
   </div>
+  <div class="setname-row setdel-row" id="setDelRow" hidden>
+    <span class="setdel-text" id="setDelText"></span>
+    <button class="btn small danger" id="setDelOk" type="button">Löschen</button>
+    <button class="btn small" id="setDelCancel" type="button">Abbrechen</button>
+  </div>
   <div class="setstats" id="setStats">0 Alben</div>
   <div class="setmeta">
     <svg class="energy" id="setEnergy" viewBox="0 0 100 34" preserveAspectRatio="none" aria-hidden="true"></svg>
@@ -161,6 +166,7 @@
   </div>
   <ol class="setitems" id="setItems"></ol>
   <div class="setactions">
+    <button class="btn small" id="pvQueueBtn" type="button" aria-pressed="false" title="Vorschauen der Setliste nacheinander abspielen"><span class="pv-ico" aria-hidden="true"></span><span id="pvQueueLabel">Durchhören</span></button>
     <button class="btn small" id="gigBtn">Gig-Modus</button>
     <button class="btn small" id="spotifyBtn">Spotify</button>
     <button class="btn small" id="exportText">Text</button>
@@ -383,6 +389,6 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div id="printArea" aria-hidden="true"></div>
 
-<script src="app.js?v=38"></script>
+<script src="app.js?v=39"></script>
 </body>
 </html>

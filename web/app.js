@@ -324,17 +324,25 @@ function renderFlow() {
     app.cards.clear();
     return;
   }
+  syncFlowCards(app.index);
+  layoutFlow(app.index);
+}
+
+/* Kartenbestand um `center` sicherstellen: nur so viele Cover im DOM, wie in
+   Sicht sind – plus je eines, das beim Ziehen oder Drehen schon hereinkommt. */
+function syncFlowCards(center) {
+  const flow = $('#flow');
   const w = flow.clientWidth || 900;
   const h = flow.clientHeight || 520;
   const cw = Math.round(Math.max(150, Math.min(h * (w < 760 ? 0.52 : 0.66), w * (w < 760 ? 0.56 : 0.42), 520)));
   app.cw = cw;
   flow.style.setProperty('--cw', cw + 'px');
   const maxOff = cw > 400 ? 4 : cw > 300 ? 3 : 2;
+  const base = Math.round(center);
 
   const need = new Set();
-  /* Eine Karte mehr je Seite, damit beim Ziehen die naechste schon hereindreht */
   for (let o = -(maxOff + 1); o <= maxOff + 1; o++) {
-    const p = app.index + o;
+    const p = base + o;
     if (p >= 0 && p < app.view.length) need.add(p);
   }
   for (const [pos, el] of Array.from(app.cards)) {
@@ -350,8 +358,7 @@ function renderFlow() {
       flow.appendChild(el);
     }
   });
-
-  layoutFlow(app.index);
+  return cw;
 }
 
 /* Karten anordnen. `center` darf krumm sein (app.index + Zieh-Anteil): dann
@@ -429,6 +436,7 @@ function stepFlow(delta) {
   const tick = (now) => {
     const p = Math.min(1, (now - t0) / dur);
     flowAnim.center = from + (goal - from) * ease(p);
+    syncFlowCards(flowAnim.center);
     layoutFlow(flowAnim.center);
     if (p < 1) {
       flowAnim.raf = requestAnimationFrame(tick);
@@ -546,8 +554,8 @@ function randomAlbum() {
   if (!app.view.length) return;
   let next = app.index;
   for (let k = 0; k < 12 && next === app.index; k += 1) next = Math.floor(Math.random() * app.view.length);
-  setIndex(next, { focus: true });
   toast(`Zufall: ${app.view[next].artist} – ${app.view[next].title}`);
+  stepFlow(next - flowBase());
 }
 
 /* ============================================================ GUI-Aufbau */
@@ -952,7 +960,7 @@ function closeDetail() {
 /* ============================================================ Vorschau: 30-Sekunden-Clips */
 /* Quelle: iTunes-Search-API (siehe sync_previews.py). Es wird nichts gespeichert,
    nur der Clip gestreamt – ein gemeinsames <audio>-Element für die ganze Seite. */
-const PV = { byRelease: null, promise: null, audio: null, current: null };
+const PV = { byRelease: null, promise: null, audio: null, current: null, metaBase: '' };
 
 function releaseKey(album) {
   return album ? String(album.release_id != null ? album.release_id : album.instance_id) : '';
@@ -1031,7 +1039,7 @@ function pvAudio() {
     const a = new Audio();
     a.preload = 'none';
     a.addEventListener('timeupdate', onPreviewTime);
-    a.addEventListener('ended', () => stopPreview());
+    a.addEventListener('ended', onPreviewEnded);
     a.addEventListener('play', syncPreviewUI);
     a.addEventListener('pause', syncPreviewUI);
     a.addEventListener('error', () => {
@@ -1063,7 +1071,8 @@ function showPvBar(album, pos, item) {
   }
   const discogsTitle = ((album.tracklist || []).find((t) => String(t.position) === String(pos)) || {}).title;
   $('#pvTrack').textContent = discogsTitle || item.name || album.title;
-  $('#pvMeta').textContent = [album.artist, pos].filter(Boolean).join(' · ');
+  PV.metaBase = [album.artist, pos].filter(Boolean).join(' · ');
+  updateQueueUi();
   $('#pvFill').style.width = '0%';
   $('#pvTime').textContent = `0:00 / 0:30`;
   bar.hidden = false;
@@ -1094,14 +1103,15 @@ function onPreviewTime() {
   $$('#setItems .splay.pv-live').forEach((el) => el.style.setProperty('--p', pct.toFixed(3)));
 }
 
-function togglePreview(album, pos) {
+function togglePreview(album, pos, opts) {
   if (!album || !pos) return false;
   const item = previewFor(album, pos);
   if (!item) return false;
+  if (!(opts && opts.keepQueue)) stopPvQueue();
   const audio = pvAudio();
   const key = releaseKey(album);
   const same = !!(PV.current && PV.current.key === key && PV.current.pos === String(pos));
-  if (same) {
+  if (same && !(opts && opts.restart)) {
     if (audio.paused) audio.play().catch(() => toast('Vorschau nicht abspielbar'));
     else audio.pause();
     return true;
@@ -1116,6 +1126,7 @@ function togglePreview(album, pos) {
 }
 
 function stopPreview() {
+  stopPvQueue();
   if (PV.audio) PV.audio.pause();
   PV.current = null;
   hidePvBar();
@@ -1137,6 +1148,99 @@ function toggleAlbumPreview(album) {
   };
   if (previewsReady()) play();
   else loadPreviews().then(play);
+}
+
+/* Warteschlange: die 30-Sekunden-Vorschauen der Setliste nacheinander hoeren */
+const PVQ = { active: false, list: [], at: 0, timer: 0 };
+
+function pvQueueEntries() {
+  const set = activeSetlist();
+  if (!set) return [];
+  const out = [];
+  set.items.forEach((item, idx) => {
+    const album = albumByKey(item.iid);
+    if (!album) return;
+    const pos = previewPosForItem(item, album);
+    if (pos) out.push({ idx, item, album, pos });
+  });
+  return out;
+}
+
+function updateQueueUi() {
+  const btn = $('#pvQueueBtn');
+  const label = $('#pvQueueLabel');
+  const active = PVQ.active && PVQ.list.length > 0;
+  if (btn) btn.setAttribute('aria-pressed', String(active));
+  if (label) label.textContent = active ? `Stopp ${PVQ.at + 1}/${PVQ.list.length}` : 'Durchhören';
+  const meta = $('#pvMeta');
+  if (meta && PV.metaBase) {
+    meta.textContent = active ? `${PV.metaBase}  ·  Warteschlange ${PVQ.at + 1}/${PVQ.list.length}` : PV.metaBase;
+  }
+}
+
+function stopPvQueue() {
+  clearTimeout(PVQ.timer);
+  PVQ.timer = 0;
+  if (!PVQ.active && !PVQ.list.length) return;
+  PVQ.active = false;
+  PVQ.list = [];
+  PVQ.at = 0;
+  updateQueueUi();
+}
+
+function startPvQueue() {
+  const list = pvQueueEntries();
+  if (!list.length) {
+    toast('Keine Vorschau in dieser Setliste');
+    return;
+  }
+  if (PV.current) stopPreview();          // laufenden Clip beenden, ohne die neue Liste zu loeschen
+  PVQ.list = list;
+  PVQ.active = true;
+  PVQ.at = 0;
+  playQueueEntry(0);
+}
+
+function playQueueEntry(i) {
+  const entry = PVQ.list[i];
+  if (!PVQ.active || !entry) {
+    const done = PVQ.active;
+    stopPvQueue();
+    if (done) { stopPreview(); toast('Alle Vorschauen durch'); }
+    return;
+  }
+  PVQ.at = i;
+  const ok = togglePreview(entry.album, entry.pos, { keepQueue: true, restart: true });
+  if (!ok) { playQueueEntry(i + 1); return; }
+  updateQueueUi();
+}
+
+/* Clip zu Ende: in der Warteschlange nach kurzer Pause der naechste */
+function onPreviewEnded() {
+  if (PVQ.active && PVQ.list.length) {
+    const next = PVQ.at + 1;
+    if (next < PVQ.list.length) {
+      if (PV.audio) PV.audio.pause();
+      syncPreviewUI();
+      clearTimeout(PVQ.timer);
+      PVQ.timer = setTimeout(() => { if (PVQ.active) playQueueEntry(next); }, 1500);
+      return;
+    }
+    stopPreview();
+    toast('Alle Vorschauen durch');
+    return;
+  }
+  stopPreview();
+}
+
+function togglePvQueue() {
+  if (PVQ.active) {
+    stopPreview();
+    return;
+  }
+  const go = () => startPvQueue();
+  if (previewsReady()) go();
+  else loadPreviews().then(go);
 }
 
 function syncPreviewUI() {
@@ -1502,6 +1606,7 @@ function openSetName(mode) {
   const input = $('#setNameInput');
   const ok = $('#setNameOk');
   if (!row || !input || !ok) return;
+  closeSetDelete(false);
   const set = activeSetlist();
   setNameState.mode = mode;
   setNameState.back = document.activeElement instanceof Element ? document.activeElement : null;
@@ -1547,7 +1652,44 @@ function commitSetName() {
   updateStar();
 }
 
-function loadSets() {
+/* Loeschen im Panel bestaetigen statt per System-Dialog */
+function openSetDelete() {
+  const set = activeSetlist();
+  const row = $('#setDelRow');
+  const text = $('#setDelText');
+  if (!set || !row || !text) return;
+  closeSetName(false);
+  setNameState.back = document.activeElement instanceof Element ? document.activeElement : null;
+  const n = set.items.length;
+  text.textContent = `„${set.name}“ mit ${n} ${n === 1 ? 'Eintrag' : 'Einträgen'} löschen?`;
+  row.hidden = false;
+  $('#setDelCancel').focus({ preventScroll: true });
+}
+
+function closeSetDelete(refocus) {
+  const row = $('#setDelRow');
+  if (!row || row.hidden) return;
+  row.hidden = true;
+  if (refocus) focusBack(setNameState.back || $('#setDelete'));
+  setNameState.back = null;
+}
+
+function commitSetDelete() {
+  const set = activeSetlist();
+  closeSetDelete(false);
+  if (!set) return;
+  app.sets = app.sets.filter((s) => s.id !== set.id);
+  if (!app.sets.length) app.sets = [newSet('Meine Auswahl')];
+  app.activeSet = app.sets[0].id;
+  saveSets();
+  saveUI();
+  renderSetItems();
+  updateStar();
+  toast('Setliste gelöscht');
+  focusBack($('#setSelect'));
+}
+
+function loadSets(persist) {
   try {
     const raw = JSON.parse(localStorage.getItem(KEY_SETS) || 'null');
     if (raw && Array.isArray(raw.lists) && raw.lists.length) {
@@ -1570,7 +1712,7 @@ function loadSets() {
     app.activeSet = app.sets[0].id;
   }
   if (!app.sets.some((s) => s.id === app.activeSet)) app.activeSet = app.sets[0].id;
-  saveSets();
+  if (persist !== false) saveSets();
 }
 
 let saveTimer = 0;
@@ -2335,6 +2477,39 @@ function restoreUI() {
   } catch (err) { /* ignorieren */ }
 }
 
+/* ============================================================ Tabs abgleichen */
+/* Setlisten, Track-Metadaten und Tags liegen im localStorage. Schreibt ein
+   zweiter Tab etwas, kommt hier ein storage-Event an – dann lesen wir neu. */
+function detailBusy() {
+  const a = document.activeElement;
+  return !!(a && ((!$('#detail').hidden && $('#detail').contains(a)) || $('#setPanel').contains(a)));
+}
+
+function onStorageSync(e) {
+  if (!e.key) return;
+  if (e.key === KEY_SETS) {
+    loadSets(false);
+    renderSetSelect();
+    if (!detailBusy()) {
+      if (!$('#setPanel').hidden) renderSetItems();
+      updateStar();
+      if (gig.open) renderGig();
+    }
+    return;
+  }
+  if (e.key === KEY_TRACKMETA || e.key === KEY_TAGS || e.key === KEY_SETOPTS) {
+    loadLocal();
+    if (detailBusy()) return;
+    if (app.detailAlbum && !$('#detail').hidden) {
+      renderFacts(app.detailAlbum);
+      renderTracklist(app.detailAlbum);
+      renderTags();
+      renderSuggestions();
+    }
+    if (!$('#setPanel').hidden) renderSetItems();
+  }
+}
+
 /* ============================================================ Events */
 function bindEvents() {
   /* Navigation */
@@ -2370,6 +2545,7 @@ function bindEvents() {
     if (PV.current && PV.current.album) togglePreview(PV.current.album, PV.current.pos);
   });
   $('#pvClose').addEventListener('click', () => stopPreview());
+  $('#pvQueueBtn').addEventListener('click', togglePvQueue);
 
   /* Track-Metadaten (BPM / Key / Energie) */
   $('#dTracks').addEventListener('input', (e) => {
@@ -2518,9 +2694,9 @@ function bindEvents() {
       case 'PageDown':
         e.preventDefault(); stepFlow(10); break;
       case 'Home':
-        e.preventDefault(); setIndex(0); break;
+        e.preventDefault(); stepFlow(-flowBase()); break;
       case 'End':
-        e.preventDefault(); setIndex(app.view.length - 1); break;
+        e.preventDefault(); stepFlow(app.view.length - 1 - flowBase()); break;
       case 'r':
       case 'R':
         e.preventDefault(); randomAlbum(); break;
@@ -2645,6 +2821,9 @@ function bindEvents() {
     }
   });
 
+  /* Zweiter Tab: Aenderungen an Setlisten, Notizen und Tags uebernehmen */
+  window.addEventListener('storage', onStorageSync);
+
   /* Idle-Uhr: jede Aktivitaet holt Kopfzeile und Text zurueck, danach bleibt nur das Cover */
   ['pointerdown', 'pointermove', 'wheel', 'keydown', 'touchstart', 'scroll', 'focusin'].forEach((ev) => {
     window.addEventListener(ev, wakeIdle, { passive: true });
@@ -2745,6 +2924,7 @@ function bindEvents() {
   /* Setlisten */
   $('#setSelect').addEventListener('change', (e) => {
     closeSetName(false);
+    closeSetDelete(false);
     app.activeSet = e.target.value;
     saveSets();
     saveUI();
@@ -2769,16 +2949,16 @@ function bindEvents() {
   });
   $('#setDelete').addEventListener('click', () => {
     closeSetName(false);
-    const set = activeSetlist();
-    if (!set) return;
-    if (!confirm(`Setliste „${set.name}“ mit ${set.items.length} Alben löschen?`)) return;
-    app.sets = app.sets.filter((s) => s.id !== set.id);
-    if (!app.sets.length) app.sets = [newSet('Meine Auswahl')];
-    app.activeSet = app.sets[0].id;
-    saveSets();
-    renderSetItems();
-    updateStar();
-    toast('Setliste gelöscht');
+    if (activeSetlist()) openSetDelete();
+  });
+  $('#setDelOk').addEventListener('click', commitSetDelete);
+  $('#setDelCancel').addEventListener('click', () => closeSetDelete(true));
+  $('#setDelRow').addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      closeSetDelete(true);
+    }
   });
   $('#setItems').addEventListener('click', (e) => {
     const pl = e.target.closest('.splay');
@@ -2897,6 +3077,7 @@ function openSetPanel() {
 function closeSetPanel() {
   const inside = $('#setPanel').contains(document.activeElement);
   closeSetName(false);
+  closeSetDelete(false);
   $('#setPanel').hidden = true;
   document.body.classList.remove('set-open');
   $('#setBtn').setAttribute('aria-expanded', 'false');

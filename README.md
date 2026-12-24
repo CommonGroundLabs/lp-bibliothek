@@ -30,7 +30,8 @@ Sync-Skript (Python) + statische Seite (Vanilla JS) – **kein Backend, kein Bui
   Camelot-Key, Energie 1–5, Notiz und Trackauswahl; Gesamtdauer gegen ein Ziel,
   Energie-Kurve, Übergangsvorschläge, Export als Text/CSV/JSON, JSON-Import, Druckansicht.
 - **30-Sekunden-Vorschauen** pro Track (optional, siehe unten) – in der Detailansicht, in
-  der Setliste (▷ je Eintrag) und im Gig-Modus.
+  der Setliste (▷ je Eintrag, oder **Durchhören** als Warteschlange mit 1,5 s Pause dazwischen)
+  und im Gig-Modus.
 - **Lücken-Finder** – fehlende Studio-Alben der Künstler, von denen du am meisten hast,
   mit Cover, Jahr und Discogs-Link.
 - **Album-Trivia** in der Detailansicht – Entstehungsgeschichte, Aufnahme und Beteiligte
@@ -140,6 +141,10 @@ dann offen. Jede Vorschau zeigt ihre Quelle im Tooltip (`Quelle: …`).
 
 ![Vorschau-Leiste](docs/vorschau.jpg)
 
+In der Setliste spielt **Durchhören** alle vorhandenen Clips nacheinander ab (1,5 s Pause
+zwischen den Titeln, Knopf zeigt „Stopp 3/8"). Ein Klick auf ein einzelnes ▷ beendet die
+Warteschlange und spielt nur diesen Titel; ebenso das Schließen des Mini-Players.
+
 ## Lücken-Finder
 
 ```bash
@@ -227,8 +232,9 @@ gibt es diesen Knopf nicht.
 | Trivia | ☰ → Trivia zu Alben laden | dito |
 | Hell/Dunkel | Mond/Sonne in der Kopfzeile | dito |
 
-Eigene Notizen (Setlisten, BPM/Key/Energie, Tags) bleiben im `localStorage` des Browsers und
-werden nie an Discogs oder sonst wohin geschickt.
+Eigene Notizen (Setlisten, BPM/Key/Energie, Tags) bleiben im `localStorage` des Browsers;
+sind zwei Tabs offen, gleichen sie sich über `storage`-Events ab. Sie werden nie an Discogs
+oder sonst wohin geschickt.
 
 ## Nur die Seite hosten
 
