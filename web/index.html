@@ -9,7 +9,7 @@
 <link rel="icon" href="favicon.png" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preload" href="fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=41">
+<link rel="stylesheet" href="style.css?v=42">
 </head>
 <body>
 
@@ -114,6 +114,10 @@
   <div class="panel-body">
     <button class="menuitem" id="appDataBtn" role="menuitem" type="button" hidden>
       <span class="mi-ico" aria-hidden="true">⇅</span><span class="mi-txt">Daten aktualisieren</span>
+    </button>
+    <button class="menuitem" id="phoneBtn" role="menuitem" type="button">
+      <span class="mi-ico" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14h1M14 20h1M18 18h3v3h-3z"/></svg></span>
+      <span class="mi-txt">Aufs Handy (QR)</span>
     </button>
     <button class="menuitem" id="gigMenuBtn" role="menuitem" type="button">
       <span class="mi-ico" aria-hidden="true">★</span><span class="mi-txt">Gig-Modus</span><kbd>G</kbd>
@@ -236,10 +240,12 @@
         <span>Adresse des Servers</span>
         <input id="wAppUrl" type="url" placeholder="http://192.168.1.20:8765" spellcheck="false" autocomplete="off" inputmode="url">
       </label>
-      <p class="whint">Auf dem Rechner <code>start_lan.cmd</code> bzw. <code>python app_server.py --lan</code> starten –
-        die Adresse steht dann im Fenster. Jeder Webspace mit dem Ordner <code>web/</code> funktioniert genauso.</p>
+      <p class="whint">Auf dem Rechner <code>start_lan.cmd</code> bzw. <code>python app_server.py --lan</code> starten und dort in der
+        Bibliothek <b>☰ → Aufs Handy (QR)</b> öffnen – den Code hier scannen oder die Adresse eintippen.
+        Jeder Webspace mit dem Ordner <code>web/</code> funktioniert genauso.</p>
       <div class="wactions">
         <button class="wbtn primary" id="wAppGo" type="button">Sammlung laden</button>
+        <button class="wbtn" id="wAppQr" type="button">QR-Code scannen</button>
       </div>
       <div class="wline" style="margin-top:14px"><span id="wAppStage">Bereit</span><span id="wAppCount"></span></div>
       <div class="wbar" id="wAppBar"><div class="wfill" id="wAppFill"></div></div>
@@ -417,6 +423,7 @@
     </label>
     <div class="wactions">
       <button class="wbtn primary" id="appGo" type="button">Aktualisieren</button>
+      <button class="wbtn" id="appQr" type="button">QR-Code scannen</button>
       <button class="wbtn" id="appCancel" type="button">Schließen</button>
     </div>
     <div class="wline" style="margin-top:14px"><span id="appStage">Bereit</span><span id="appCount"></span></div>
@@ -425,9 +432,33 @@
   </div>
 </div>
 
+<!-- Aufs Handy: QR-Code mit der Server-Adresse -->
+<div class="overlay" id="phoneDlg" hidden>
+  <div class="wcard phone-card" role="dialog" aria-modal="true" aria-labelledby="phoneTitle">
+    <div class="wbrand"><span class="brand-mark">▣</span> Handy</div>
+    <h1 id="phoneTitle">Sammlung aufs Handy holen</h1>
+    <p class="wlead" id="phoneLead">In der Android-App „QR-Code scannen“ antippen und diesen Code anvisieren – die App holt dann Sammlung und Cover.</p>
+    <div class="qrbox" id="qrBox" hidden></div>
+    <p class="qraddr" id="qrAddr"></p>
+    <p class="whint" id="phoneHint" hidden></p>
+    <div class="wactions">
+      <button class="wbtn" id="phoneClose" type="button">Schließen</button>
+    </div>
+  </div>
+</div>
+
+<!-- App: QR-Code scannen -->
+<div class="scan" id="scanDlg" hidden>
+  <video id="scanVideo" playsinline muted></video>
+  <div class="scan-frame" aria-hidden="true"></div>
+  <p class="scan-hint" id="scanHint">QR-Code auf dem Bildschirm des Rechners anvisieren</p>
+  <button class="wbtn" id="scanCancel" type="button">Abbrechen</button>
+</div>
+
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div id="printArea" aria-hidden="true"></div>
 
-<script src="app.js?v=41"></script>
+<script src="vendor/qrcode.min.js"></script>
+<script src="app.js?v=42"></script>
 </body>
 </html>

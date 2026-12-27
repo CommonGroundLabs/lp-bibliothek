@@ -3850,6 +3850,16 @@ function bindExtras() {
       setTimeout(() => location.reload(), 700);
     }
   });
+  $('#appQr')?.addEventListener('click', () => appScanInto($('#appUrl'), $('#appGo')));
+
+  /* Aufs Handy: QR-Code zeigen (Rechner) und scannen (App) */
+  $('#phoneBtn')?.addEventListener('click', openPhoneQr);
+  $('#phoneClose')?.addEventListener('click', () => { $('#phoneDlg').hidden = true; });
+  $('#phoneDlg')?.addEventListener('click', (e) => {
+    if (e.target === $('#phoneDlg')) $('#phoneDlg').hidden = true;
+  });
+  $('#scanCancel')?.addEventListener('click', () => qrScanStop(null));
+  $('#wAppQr')?.addEventListener('click', () => appScanInto($('#wAppUrl'), $('#wAppGo')));
 }
 
 
@@ -3882,11 +3892,144 @@ function applyTheme(theme) {
 
 applyTheme(preferredTheme());
 
+/* ============================================================ Aufs Handy (QR) */
+/* Der Rechner zeigt einen QR-Code mit der Adresse, unter der Sammlung und Cover erreichbar
+   sind; die App scannt ihn (Kamera + BarcodeDetector) oder man tippt die Adresse ein. */
+async function apiLan() {
+  try {
+    const res = await fetch('api/lan', { cache: 'no-store' });
+    if (!res.ok) return null;
+    return await res.json();
+  } catch (err) { return null; }
+}
+
+function renderQr(text, box) {
+  if (!box || typeof qrcode !== 'function') { if (box) box.hidden = true; return false; }
+  const qr = qrcode(0, 'M');
+  qr.addData(String(text));
+  qr.make();
+  box.innerHTML = qr.createSvgTag({ cellSize: 4, margin: 0, scalable: true });
+  const svg = box.querySelector('svg');
+  if (svg) { svg.setAttribute('width', '100%'); svg.setAttribute('height', '100%'); }
+  box.hidden = false;
+  return true;
+}
+
+function pickLanUrl(urls) {
+  const score = (u) => (/^http:\/\/(192\.168\.|10\.)/.test(u) ? 0 : /^http:\/\/100\./.test(u) ? 3 : /^http:\/\/172\./.test(u) ? 1 : 2);
+  return (urls || []).slice().sort((a, b) => score(a) - score(b))[0] || '';
+}
+
+async function openPhoneQr() {
+  closePopovers();
+  const box = $('#qrBox');
+  const addr = $('#qrAddr');
+  const hint = $('#phoneHint');
+  const lead = $('#phoneLead');
+  box.hidden = true;
+  box.innerHTML = '';
+  addr.textContent = '';
+  hint.hidden = true;
+  $('#phoneDlg').hidden = false;
+  const info = await apiLan();
+  let url = '';
+  let note = '';
+  if (info === null) {
+    url = new URL('.', location.href).href;
+    note = 'Diese Seite liefert die Sammlung selbst aus – in der App den QR scannen oder die Adresse eintippen.';
+  } else if (info.lan && (info.urls || []).length) {
+    url = pickLanUrl(info.urls);
+    note = 'Handy und Rechner müssen im selben WLAN sein. Der Server wird nur zum Holen gebraucht – danach läuft die App offline.';
+  } else {
+    note = 'Der Server ist gerade nur auf diesem Rechner erreichbar (127.0.0.1). Statt start.cmd jetzt start_lan.cmd starten (oder python app_server.py --lan) und dieses Fenster neu öffnen.';
+  }
+  if (url) {
+    lead.textContent = 'In der Android-App „QR-Code scannen“ antippen und diesen Code anvisieren – die App holt dann Sammlung und Cover.';
+    addr.textContent = url;
+    renderQr(url, box);
+  } else {
+    lead.textContent = 'Noch keine Adresse fürs Handy.';
+  }
+  hint.textContent = note;
+  hint.hidden = !note;
+}
+
+/* --- QR-Scanner (App): Kamera + BarcodeDetector, kein zusaetzliches Plugin --- */
+const SCAN = { stream: null, timer: 0, resolve: null };
+
+function qrScanStop(value) {
+  if (SCAN.timer) { clearTimeout(SCAN.timer); SCAN.timer = 0; }
+  if (SCAN.stream) { SCAN.stream.getTracks().forEach((t) => t.stop()); SCAN.stream = null; }
+  const v = $('#scanVideo');
+  if (v) {
+    try { v.pause(); } catch (err) { /* egal */ }
+    v.srcObject = null;
+  }
+  const dlg = $('#scanDlg');
+  if (dlg) dlg.hidden = true;
+  const res = SCAN.resolve;
+  SCAN.resolve = null;
+  if (res) res(value || null);
+}
+
+function startQrScan() {
+  const hint = $('#scanHint');
+  return new Promise((resolve) => {
+    (async () => {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        toast('Diese Version kann nicht scannen – Adresse eintippen');
+        resolve(null);
+        return;
+      }
+      if (typeof BarcodeDetector !== 'function') {
+        toast('QR-Scanner braucht Google Play Services – Adresse eintippen');
+        resolve(null);
+        return;
+      }
+      if (SCAN.resolve) qrScanStop(null);
+      SCAN.resolve = resolve;
+      $('#scanDlg').hidden = false;
+      hint.textContent = 'Kamera wird geöffnet …';
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+        if (!SCAN.resolve) { stream.getTracks().forEach((t) => t.stop()); return; }
+        SCAN.stream = stream;
+        const v = $('#scanVideo');
+        v.srcObject = stream;
+        await v.play();
+        const detector = new BarcodeDetector({ formats: ['qr_code'] });
+        hint.textContent = 'QR-Code auf dem Bildschirm des Rechners anvisieren';
+        const tick = async () => {
+          if (!SCAN.stream) return;
+          try {
+            const codes = await detector.detect(v);
+            const hit = codes.map((c) => String(c.rawValue || '').trim()).find((x) => /^https?:\/\//i.test(x));
+            if (hit) { qrScanStop(hit); return; }
+          } catch (err) { /* Bild noch nicht bereit */ }
+          SCAN.timer = setTimeout(tick, 140);
+        };
+        SCAN.timer = setTimeout(tick, 300);
+      } catch (err) {
+        const msg = err && err.name === 'NotAllowedError' ? 'Kamera-Zugriff abgelehnt – in den Android-Einstellungen erlauben oder Adresse eintippen'
+          : `Kamera nicht verfügbar (${err && err.message ? err.message : err})`;
+        hint.textContent = msg;
+      }
+    })();
+  });
+}
+
+async function appScanInto(urlInput, goBtn) {
+  const value = await startQrScan();
+  if (!value) return;
+  urlInput.value = value;
+  goBtn.click();
+}
+
 /* ============================================================ Android-App (Capacitor) */
 function applyAppMode() {
   if (!IS_APP) return;
   // Was den lokalen Assistenten braucht (Sync, Vorschauen, Lücken, Trivia), gibt es in der App nicht.
-  ['#triviaBtn', '#gapsRun', '#gapsRefresh', '#dPvLoad', '#wDemo', '#wSync', '#wPreviews'].forEach((s) => {
+  ['#triviaBtn', '#gapsRun', '#gapsRefresh', '#dPvLoad', '#wDemo', '#wSync', '#wPreviews', '#phoneBtn'].forEach((s) => {
     const el = $(s);
     if (el) el.hidden = true;
   });
@@ -3900,8 +4043,10 @@ function applyAppMode() {
 
 /* Zurück-Taste am Handy: schließt zuerst, was offen ist – wie Escape am Rechner. */
 function appBackConsumed() {
+  if (!$('#scanDlg').hidden) { qrScanStop(null); return true; }
   if (gig.open) { closeGig(); return true; }
   if (!$('#spDlg').hidden) { closeSpotify(); return true; }
+  if (!$('#phoneDlg').hidden) { $('#phoneDlg').hidden = true; return true; }
   if (!$('#appDlg').hidden) { $('#appDlg').hidden = true; return true; }
   if (!$('#stats').hidden) { closeStats(); return true; }
   if (!$('#gaps').hidden) { closeGaps(); return true; }

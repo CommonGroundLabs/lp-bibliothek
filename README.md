@@ -252,23 +252,28 @@ sie gehören zur jeweiligen Sammlung.
 Fertige APK zum Installieren: [Releases von lp-bibliothek-android](https://github.com/CommonGroundLabs/lp-bibliothek-android/releases/latest).
 Die App ist ein eigener Capacitor-Mantel um diese Seite (Repo
 [CommonGroundLabs/lp-bibliothek-android](https://github.com/CommonGroundLabs/lp-bibliothek-android),
-Seite als Submodul) und bringt **keine Daten mit**: beim ersten Start trägt man die Adresse
-eines Servers ein, der den Ordner `web/` ausliefert – am einfachsten dieser Rechner im Heimnetz:
+Seite als Submodul). Zwei Wege, wie sie an ihre Sammlung kommt:
 
-```
-start_lan.cmd            (bzw. python app_server.py --lan)
-```
+- **Eingebaut (läuft für sich allein):** im App-Repo `build_apk.cmd` ausführen – die APK enthält
+  Sammlung, Cover, Vorschauen, Trivia und Lücken (~215 MB) und braucht keinen Rechner.
+  Neues holt sie später über **☰ → Daten aktualisieren** nach.
+- **Ohne Daten (die Release-APK, 13 MB):** beim ersten Start den Server im Heimnetz starten –
 
-Die Adresse (`http://192.168.x.x:8765/`) steht dann im Fenster; die App holt Sammlung, Cover,
-Vorschauen, Trivia und Lücken und legt sie auf dem Handy ab. Danach läuft sie offline.
-Später holt **☰ → Daten aktualisieren** Neues nach (was schon da ist, bleibt liegen). Jeder
-Webspace mit dem Ordner `web/` funktioniert als Quelle genauso – der Server liefert nur
-statische Dateien, die `/api`-Endpunkte bleiben lokal.
+  ```
+  start_lan.cmd            (bzw. python app_server.py --lan)
+  ```
+
+  – dann in der Bibliothek **☰ → Aufs Handy (QR)** öffnen und den Code in der App scannen
+  (oder die Adresse eintippen). Die App holt Sammlung, Cover, Vorschauen, Trivia und Lücken
+  und legt sie auf dem Handy ab; danach läuft sie offline. Jeder Webspace mit dem Ordner `web/`
+  funktioniert als Quelle genauso. Der Server liefert dabei nur statische Dateien, die
+  `/api`-Endpunkte bleiben lokal.
 
 Auf der Seite selbst sind für die App nur ein paar Haken nötig, die im Browser wirkungslos
-sind: `IS_APP` in `app.js` (blendet Server-Funktionen aus, holt Daten vom Server in den
-App-Speicher), die Zurück-Taste, die `env(safe-area-inset-*)`-Regeln und die lokale
-Inter-Schrift in `web/fonts/`.
+sind: `IS_APP` in `app.js` (blendet Server-Funktionen aus, holt Daten in den App-Speicher),
+der QR-Dialog (☰ → Aufs Handy), die Zurück-Taste, die `env(safe-area-inset-*)`-Regeln und die
+lokale Inter-Schrift in `web/fonts/`. Der QR-Code wird mit `web/vendor/qrcode.min.js`
+(qrcode-generator, MIT) direkt im Browser gezeichnet.
 
 ## Struktur
 
@@ -292,6 +297,7 @@ lp-bibliothek/
    ├─ style.css
    ├─ app.js                # Flow, Filter, Detail, Setlisten, Vorschau, Einrichtung
    ├─ fonts/                # Inter als woff2 (lokal, offline)
+   ├─ vendor/qrcode.min.js  # QR-Codes zeichnen (qrcode-generator, MIT)
    ├─ collection.json       # entsteht beim Sync
    └─ covers/               # entsteht beim Sync
 ```

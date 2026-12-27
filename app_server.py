@@ -332,6 +332,15 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._json({"running": False, "idle": True})
             JOB.poll()
             return self._json(JOB.progress())
+        if path == "/api/lan":
+            host = getattr(Handler, "BIND_HOST", "127.0.0.1")
+            port = getattr(Handler, "BIND_PORT", 8765)
+            urls: list[str] = []
+            if host in ("0.0.0.0", "::", ""):
+                urls = [f"http://{ip}:{port}/" for ip in lan_addresses()]
+            elif host not in LOCAL_HOSTS:
+                urls = [f"http://{host}:{port}/"]
+            return self._json({"lan": bool(urls), "host": host, "port": port, "urls": urls})
         return self._json({"error": "Unbekannter Endpunkt."}, 404)
 
     # ---------- POST
@@ -573,6 +582,8 @@ def main() -> int:
         return 2
 
     handler = partial(Handler, directory=str(WEB_DIR))
+    Handler.BIND_HOST = args.host
+    Handler.BIND_PORT = args.port
     try:
         httpd = LocalServer((args.host, args.port), handler)
     except OSError as exc:
