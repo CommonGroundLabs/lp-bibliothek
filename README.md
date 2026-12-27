@@ -3,7 +3,8 @@
 Deine Discogs-Sammlung als durchblätterbarer Katalog: Cover-Flow mit farbigem Backglow,
 Liquid-Glass-Wand, Setlisten für Live-Mixe, 30-Sekunden-Vorschauen pro Track.
 Sync-Skript (Python) + statische Seite (Vanilla JS) – **kein Backend, kein Build, keine Cloud**.
-Optional als **Android-App** installierbar (Capacitor, siehe unten).
+Eine Android-App dazu (eigenes Repo, baut auf dieser Seite auf) steht unter
+[CommonGroundLabs/lp-bibliothek-android](https://github.com/CommonGroundLabs/lp-bibliothek-android).
 
 ![Cover-Flow](docs/flow.jpg)
 
@@ -246,34 +247,16 @@ Relative Pfade funktionieren auch in einem Unterordner wie `https://example.org/
 `collection.json`, `previews.json`, `trivia.json` und `covers/` sind bewusst **nicht** im Repo:
 sie gehören zur jeweiligen Sammlung.
 
-## Android-App (optional)
+## Android-App
 
-Dieselbe Oberfläche als installierbare App fürs Handy – ohne Server, ohne Browser-Rahmen.
-Die App ist ein Capacitor-Mantel um `web/`: Sammlung, Cover und – falls vorhanden –
-Vorschauen, Trivia und Lücken-Analyse liegen mit im Paket und laufen komplett offline.
-
-Voraussetzungen: **Android Studio** (bringt JDK und Android-SDK mit) und **Node.js**.
-
-1. Sammlung wie gewohnt am Rechner aktualisieren (`python sync.py`, optional
-   `sync_previews.py`, `sync_trivia.py`, `sync_gaps.py`).
-2. **`build_apk.cmd`** doppelklicken – kopiert `web/` ins Android-Projekt, baut die APK und
-   legt sie als `LP-Bibliothek.apk` in den Projektordner.
-3. APK aufs Handy bringen: per USB `adb install -r LP-Bibliothek.apk`, oder die Datei aufs
-   Handy kopieren, dort öffnen und „Installation aus unbekannten Quellen“ erlauben.
-
-Nach jedem Sync wieder `build_apk.cmd` – die Daten stecken im Paket, eine neue Sammlung ist
-also ein neuer Build. Die Android-Zurück-Taste schließt zuerst, was offen ist (Detail,
-Setliste, Menü) und legt die App sonst in den Hintergrund. Discogs-, YouTube- und
-Wikipedia-Links öffnen im Browser.
-
-Was in der App **nicht** geht, weil es den lokalen Server braucht: Discogs verbinden/Sync,
-Vorschauen, Trivia und Lücken nachladen, Spotify-Export. Diese Läufe passieren am Rechner
-und kommen mit dem nächsten Build mit; „Liste kopieren“ in der Setliste funktioniert.
-
-Hinweise: Die Debug-APK ist rund 210 MB groß (bei 2700 Covern à 1100 px) und nicht für den
-Play Store signiert – für die eigene Installation genügt das. Icons und Startbild erzeugt
-`python dev/make_icons.py` (Ergebnis in `assets/`, danach `npx capacitor-assets generate --android`).
-Die Inter-Schrift liegt lokal in `web/fonts/`, damit die App auch ohne Netz identisch aussieht.
+Die Handy-App ist ein eigener Capacitor-Mantel um diese Seite und liegt im Repo
+[CommonGroundLabs/lp-bibliothek-android](https://github.com/CommonGroundLabs/lp-bibliothek-android).
+Sie zieht `web/` als Submodul ein, packt die Sammlung mit ins Paket und baut per
+`build_apk.cmd` eine APK. Auf der Seite hier sind dafür nur ein paar Haken nötig, die im
+Browser wirkungslos sind: `IS_APP` in `app.js` blendet die Server-Funktionen in der App aus,
+die Zurück-Taste schließt offene Ansichten, `env(safe-area-inset-*)` hält Abstand zu den
+Systemleisten, und die Inter-Schrift liegt lokal in `web/fonts/`, damit Offline-Betrieb
+identisch aussieht. Build-Anleitung und Grenzen stehen im README des App-Repos.
 
 ## Struktur
 
@@ -289,13 +272,7 @@ lp-bibliothek/
 ├─ update.py / update.cmd   # Code-Update von GitHub, Daten bleiben erhalten
 ├─ VERSION                  # Versionsnummer der Installation
 ├─ start.cmd / start.sh     # täglicher Start
-├─ build_apk.cmd            # Android-App bauen (Capacitor + Gradle) → LP-Bibliothek.apk
-├─ capacitor.config.json    # App-ID, Name, Web-Ordner, Systemleisten
-├─ package.json             # Capacitor-Abhängigkeiten (npm install)
-├─ android/                 # Android-Projekt (von `npx cap add android` erzeugt)
-├─ assets/                  # Icon- und Splash-Vorlagen für @capacitor/assets
 ├─ dev/make_fixture.py      # synthetische Demo-Daten
-├─ dev/make_icons.py        # App-Icon und Startbild zeichnen
 ├─ docs/                    # Screenshots für diese README
 └─ web/
    ├─ index.html
