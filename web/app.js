@@ -1,5 +1,9 @@
 'use strict';
 
+/* Android-App (Capacitor): Seite und Daten liegen im Paket, es gibt keinen lokalen Server. */
+const IS_APP = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
+if (IS_APP) document.documentElement.classList.add('app-mode');
+
 /* ============================================================ Helfer */
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
@@ -1335,7 +1339,9 @@ async function decoratePreviews(album) {
   const noneAtAll = !Object.keys(PV.byRelease || {}).length;
   if (note) {
     note.textContent = noneAtAll
-      ? 'Für die Sammlung sind noch keine 30-Sekunden-Vorschauen geladen.'
+      ? (IS_APP
+        ? 'Für die Sammlung sind keine 30-Sekunden-Vorschauen enthalten.'
+        : 'Für die Sammlung sind noch keine 30-Sekunden-Vorschauen geladen.')
       : 'Für dieses Release gibt es keine 30-Sekunden-Vorschau.';
   }
   const loadBtn = $('#dPvLoad');
@@ -3170,6 +3176,10 @@ function renderWelcome(status) {
   if (!status || !status.local) {
     $('#wDemo').hidden = true;
     wStep('static');
+    if (IS_APP) {
+      wError('Im App-Paket fehlt die Sammlung (web/collection.json).');
+      $('#wStatic').innerHTML = '<p class="whint">Die Sammlung wird am Rechner geladen (<code>python sync.py</code>) und danach mit <code>build_apk.cmd</code> in die App gebaut.</p>';
+    }
     return;
   }
   $('#wForm').hidden = false;
@@ -3453,7 +3463,9 @@ async function openSpotify() {
     $('#spSave').hidden = true;
     $('#spConnect').hidden = true;
     $('#spCreate').hidden = true;
-    $('#spLead').textContent = 'Der Spotify-Export braucht den lokalen Server (start.cmd). Auf einer rein statischen Seite gibt es diesen Weg nicht.';
+    $('#spLead').textContent = IS_APP
+      ? 'Der Spotify-Export braucht den lokalen Server am Rechner. In der App geht es nicht – „Liste kopieren“ funktioniert.'
+      : 'Der Spotify-Export braucht den lokalen Server (start.cmd). Auf einer rein statischen Seite gibt es diesen Weg nicht.';
     return;
   }
   SP.status = status || {};
@@ -3603,9 +3615,55 @@ function applyTheme(theme) {
   if (btn) btn.setAttribute('aria-pressed', theme === 'light' ? 'true' : 'false');
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.setAttribute('content', theme === 'light' ? '#f6f4f0' : '#101012');
+  // Android: Inhalte der Systemleisten (Uhr, Akku) folgen der App, nicht der Systemeinstellung
+  if (IS_APP && window.Capacitor) {
+    try {
+      const cap = window.Capacitor;
+      const sb = (cap.Plugins && cap.Plugins.SystemBars) || (typeof cap.registerPlugin === 'function' ? cap.registerPlugin('SystemBars') : null);
+      if (sb && sb.setStyle) sb.setStyle({ style: theme === 'dark' ? 'DARK' : 'LIGHT' }).catch(() => {});
+    } catch (err) { /* egal */ }
+  }
 }
 
 applyTheme(preferredTheme());
+
+/* ============================================================ Android-App (Capacitor) */
+function applyAppMode() {
+  if (!IS_APP) return;
+  // Was den lokalen Assistenten braucht (Sync, Vorschauen, Lücken, Trivia), gibt es im Paket nicht.
+  ['#triviaBtn', '#gapsRun', '#gapsRefresh', '#dPvLoad', '#wDemo', '#wSync', '#wPreviews'].forEach((s) => {
+    const el = $(s);
+    if (el) el.hidden = true;
+  });
+  const hint = $('#gapsHint');
+  if (hint) hint.textContent = 'Die Analyse wird am Rechner erstellt und mit der App ausgeliefert.';
+  const gp = $('#gapsEmpty p');
+  if (gp) gp.textContent = 'Für diese Sammlung liegt keine Lücken-Analyse bei.';
+}
+
+/* Zurück-Taste am Handy: schließt zuerst, was offen ist – wie Escape am Rechner. */
+function appBackConsumed() {
+  if (gig.open) { closeGig(); return true; }
+  if (!$('#spDlg').hidden) { closeSpotify(); return true; }
+  if (!$('#stats').hidden) { closeStats(); return true; }
+  if (!$('#gaps').hidden) { closeGaps(); return true; }
+  if (!$('#detail').hidden) { closeDetail(); return true; }
+  if (!$('#setPanel').hidden) { closeSetPanel(); return true; }
+  if (!$('#filterPanel').hidden || !$('#sortPanel').hidden || !$('#menuPanel').hidden) { closePopovers(); return true; }
+  if (document.body.classList.contains('fs-mode')) { toggleFullscreen(); return true; }
+  return false;
+}
+
+function bindAppBack() {
+  if (!IS_APP) return;
+  const cap = window.Capacitor;
+  const App = (cap.Plugins && cap.Plugins.App) || (typeof cap.registerPlugin === 'function' ? cap.registerPlugin('App') : null);
+  if (!App || typeof App.addListener !== 'function') return;
+  App.addListener('backButton', () => {
+    if (appBackConsumed()) return;
+    if (typeof App.minimizeApp === 'function') App.minimizeApp();
+  });
+}
 
 /* ============================================================ Start */
 async function init() {
@@ -3613,6 +3671,8 @@ async function init() {
   $('#search').value = app.query;
   bindWelcome();
   bindExtras();          // Theme, Lücken und Spotify auch im Einrichtungsfenster bedienbar
+  applyAppMode();
+  bindAppBack();
   const status = await API.status();
   app.serverLocal = !!(status && status.local);
   if (status && status.count === 0) {

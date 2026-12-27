@@ -1,0 +1,19 @@
+{
+  "name": "lp-bibliothek",
+  "version": "2.0.0",
+  "private": true,
+  "description": "LP · Bibliothek als Android-App (Capacitor-Wrapper um die statische Seite)",
+  "scripts": {
+    "sync": "cap sync android",
+    "build": "cap sync android && cd android && ./gradlew assembleDebug"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/app": "^9.0.0",
+    "@capacitor/core": "^9.2.1"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^4.0.0",
+    "@capacitor/cli": "^9.2.1"
+  }
+}

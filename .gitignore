@@ -22,6 +22,14 @@ spotify.json
 web/covers/
 *.log
 
+# Android-App (Capacitor)
+node_modules/
+*.apk
+android/.gradle/
+android/build/
+android/app/build/
+android/capacitor-cordova-android-plugins/
+
 # Betriebssystem
 .DS_Store
 Thumbs.db
