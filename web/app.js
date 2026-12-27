@@ -3607,11 +3607,26 @@ function bindWelcome() {
       $('#wDStage').textContent = 'Bereit';
     }
   });
+  const appWelcomeText = (step) => {
+    const title = $('#wTitle');
+    const lead = $('.wlead');
+    if (step === 'appload') {
+      if (title) title.textContent = 'Vom Rechner holen';
+      if (lead) lead.textContent = 'Die App holt Sammlung, Cover und was sonst im Ordner web/ liegt von deinem Rechner – per QR-Code (☰ → Aufs Handy) oder Adresse. Danach läuft sie offline.';
+    } else {
+      if (title) title.textContent = 'Mit Discogs verbinden';
+      if (lead) lead.textContent = 'Die App lädt Sammlung, Cover und Tracklisten direkt von Discogs und legt sie auf dem Gerät ab – danach läuft sie offline. Wer die Sammlung schon am Rechner hat, holt sie stattdessen per QR-Code.';
+    }
+  };
   $('#wDFromPc')?.addEventListener('click', () => {
     $('#wAppUrl').value = STORE.url || $('#wAppUrl').value || '';
     wStep('appload');
+    appWelcomeText('appload');
   });
-  $('#wAppDisc')?.addEventListener('click', () => wStep('appdisc'));
+  $('#wAppDiscBtn')?.addEventListener('click', () => {
+    wStep('appdisc');
+    appWelcomeText('appdisc');
+  });
 
   /* App: Sammlung vom Server holen (erster Start) */
   $('#wAppGo')?.addEventListener('click', async () => {
