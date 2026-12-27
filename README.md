@@ -252,22 +252,21 @@ sie gehören zur jeweiligen Sammlung.
 Fertige APK zum Installieren: [Releases von lp-bibliothek-android](https://github.com/CommonGroundLabs/lp-bibliothek-android/releases/latest).
 Die App ist ein eigener Capacitor-Mantel um diese Seite (Repo
 [CommonGroundLabs/lp-bibliothek-android](https://github.com/CommonGroundLabs/lp-bibliothek-android),
-Seite als Submodul). Zwei Wege, wie sie an ihre Sammlung kommt:
+Seite als Submodul). Sie holt sich ihre Sammlung **selbst von Discogs** – beim ersten Start
+Discogs-Benutzername und Personal Access Token eintragen, dann lädt die App Sammlung, Cover
+und Tracklisten direkt von der Discogs-API (gleiche Regeln wie `sync.py`: ein Request pro
+Sekunde, ~1 h für 2700 Alben, Abbrechen mit Fortschritt, inkrementell beim nächsten Mal;
+`web/discogs.js`). Danach läuft sie offline; **☰ → Daten aktualisieren** holt Neues.
 
-- **Eingebaut (läuft für sich allein):** im App-Repo `build_apk.cmd` ausführen – die APK enthält
-  Sammlung, Cover, Vorschauen, Trivia und Lücken (~215 MB) und braucht keinen Rechner.
-  Neues holt sie später über **☰ → Daten aktualisieren** nach.
-- **Ohne Daten (die Release-APK, 13 MB):** beim ersten Start den Server im Heimnetz starten –
+Wer die Sammlung schon am Rechner hat, kann sie alternativ per QR-Code übernehmen: im
+Ordner `lp-bibliothek/` **`start_lan.cmd`** starten (bzw. `python app_server.py --lan`), in
+der Bibliothek **☰ → Aufs Handy (QR)** öffnen, in der App „Vom Rechner holen (QR)“ → Code
+scannen. Die App holt dann Sammlung, Cover, Vorschauen, Trivia und Lücken vom Rechner
+(derselbe Weg über jeden Webspace mit dem Ordner `web/`); der Server liefert nur statische
+Dateien, die `/api`-Endpunkte bleiben lokal.
 
-  ```
-  start_lan.cmd            (bzw. python app_server.py --lan)
-  ```
-
-  – dann in der Bibliothek **☰ → Aufs Handy (QR)** öffnen und den Code in der App scannen
-  (oder die Adresse eintippen). Die App holt Sammlung, Cover, Vorschauen, Trivia und Lücken
-  und legt sie auf dem Handy ab; danach läuft sie offline. Jeder Webspace mit dem Ordner `web/`
-  funktioniert als Quelle genauso. Der Server liefert dabei nur statische Dateien, die
-  `/api`-Endpunkte bleiben lokal.
+Dazu gibt es die Variante mit **eingebauter Sammlung** (im App-Repo `build_apk.cmd` ohne
+Zusatz, ~215 MB) – die läuft ohne jeden Abgleich, Neues kommt per Discogs oder QR dazu.
 
 Auf der Seite selbst sind für die App nur ein paar Haken nötig, die im Browser wirkungslos
 sind: `IS_APP` in `app.js` (blendet Server-Funktionen aus, holt Daten in den App-Speicher),
@@ -296,6 +295,7 @@ lp-bibliothek/
    ├─ index.html
    ├─ style.css
    ├─ app.js                # Flow, Filter, Detail, Setlisten, Vorschau, Einrichtung
+   ├─ discogs.js            # Discogs-Sync in der App (Collection, Release-Details, Cover, Farben)
    ├─ fonts/                # Inter als woff2 (lokal, offline)
    ├─ vendor/qrcode.min.js  # QR-Codes zeichnen (qrcode-generator, MIT)
    ├─ collection.json       # entsteht beim Sync

@@ -3355,6 +3355,8 @@ function wStep(step) {
   $('#wStatic').hidden = step !== 'static';
   const appLoad = $('#wAppLoad');
   if (appLoad) appLoad.hidden = step !== 'appload';
+  const appDisc = $('#wAppDisc');
+  if (appDisc) appDisc.hidden = step !== 'appdisc';
 }
 
 function wError(msg) {
@@ -3369,19 +3371,24 @@ function renderWelcome(status) {
   wError('');
   stopPolling();
   if (IS_APP) {
-    // In der App gibt es keinen Discogs-Assistenten: sie holt ihre Sammlung selbst vom Server.
-    $('#wTitle').textContent = 'Sammlung aufs Handy holen';
+    // Erststart in der App: Discogs-Konto verbinden (App holt alles selbst) oder per QR vom Rechner.
+    $('#wTitle').textContent = 'Mit Discogs verbinden';
     const lead = $('.wlead');
-    if (lead) lead.textContent = 'Die App lädt Sammlung und Cover von deinem Rechner und legt sie auf dem Gerät ab – danach läuft alles offline.';
+    if (lead) lead.textContent = 'Die App lädt Sammlung, Cover und Tracklisten direkt von Discogs und legt sie auf dem Gerät ab – danach läuft sie offline. Wer die Sammlung schon am Rechner hat, holt sie stattdessen per QR-Code.';
     const steps = $('.wsteps');
     if (steps) steps.hidden = true;
     const foot = $('.wfoot');
-    if (foot) foot.textContent = 'Sammlung, Setlisten und Notizen bleiben auf diesem Gerät.';
+    if (foot) foot.textContent = 'Token, Sammlung, Setlisten und Notizen bleiben auf diesem Gerät.';
     const fields = $('#wForm');
     if (fields) fields.hidden = true;
-    const input = $('#wAppUrl');
-    if (input) input.value = STORE.url || input.value || '';
-    wStep('appload');
+    const creds = dgCreds();
+    const ui = $('#wDUser');
+    const ti = $('#wDToken');
+    if (ui) ui.value = creds ? creds.user : (ui.value || '');
+    if (ti) ti.value = creds ? creds.token : (ti.value || '');
+    const appUrl = $('#wAppUrl');
+    if (appUrl) appUrl.value = STORE.url || appUrl.value || '';
+    wStep('appdisc');
     return;
   }
   if (!status || !status.local) {
@@ -3561,6 +3568,51 @@ function bindWelcome() {
   $('#demoConnect').addEventListener('click', async () => {
     renderWelcome(await API.status());
   });
+  /* App: Discogs-Konto verbinden (Erststart) */
+  $('#wDGo')?.addEventListener('click', async () => {
+    const err = $('#wDErr');
+    err.hidden = true;
+    const creds = {
+      user: ($('#wDUser').value || '').trim().replace(/^@/, ''),
+      token: ($('#wDToken').value || '').trim(),
+    };
+    if (!creds.user || !creds.token) {
+      err.hidden = false;
+      err.textContent = 'Bitte Discogs-Benutzername und Token eintragen.';
+      return;
+    }
+    const btn = $('#wDGo');
+    const cancel = $('#wDCancel');
+    btn.disabled = true;
+    btn.textContent = 'Lädt …';
+    cancel.hidden = false;
+    const ok = await dgSync(creds, {
+      stage: $('#wDStage'), count: $('#wDCount'), bar: $('#wDBar'), fill: $('#wDFill'),
+      err, log: $('#wDLog'),
+    });
+    btn.disabled = false;
+    btn.textContent = 'Sammlung laden';
+    cancel.hidden = true;
+    if (ok) {
+      $('#wDStage').textContent = 'Fertig – Bibliothek öffnet sich …';
+      setTimeout(() => location.reload(), 900);
+    }
+  });
+  $('#wDCancel')?.addEventListener('click', () => {
+    if (DG.running) {
+      DG.cancel = true;
+      $('#wDStage').textContent = 'Wird abgebrochen – Stand wird gespeichert …';
+    } else {
+      $('#wDLog').hidden = true;
+      $('#wDStage').textContent = 'Bereit';
+    }
+  });
+  $('#wDFromPc')?.addEventListener('click', () => {
+    $('#wAppUrl').value = STORE.url || $('#wAppUrl').value || '';
+    wStep('appload');
+  });
+  $('#wAppDisc')?.addEventListener('click', () => wStep('appdisc'));
+
   /* App: Sammlung vom Server holen (erster Start) */
   $('#wAppGo')?.addEventListener('click', async () => {
     const btn = $('#wAppGo');
@@ -3829,9 +3881,31 @@ function bindExtras() {
     $('#appCount').textContent = '';
     $('#appBar').classList.remove('indet');
     $('#appFill').style.width = '0%';
+    const hasCreds = !!dgCreds();
+    $('#appDgGo').hidden = !hasCreds;
+    $('#appDgHint').hidden = hasCreds;
     $('#appDlg').hidden = false;
   });
-  $('#appCancel')?.addEventListener('click', closeAppDlg);
+  $('#appDgGo')?.addEventListener('click', async () => {
+    const creds = dgCreds();
+    if (!creds) return;
+    const btn = $('#appDgGo');
+    btn.disabled = true;
+    btn.textContent = 'Lädt …';
+    const ok = await dgSync(creds, {
+      stage: $('#appStage'), count: $('#appCount'), bar: $('#appBar'), fill: $('#appFill'), err: $('#appErr'), log: null,
+    });
+    btn.disabled = false;
+    btn.textContent = 'Von Discogs aktualisieren';
+    if (ok) {
+      $('#appStage').textContent = 'Fertig – App wird neu geladen …';
+      setTimeout(() => location.reload(), 900);
+    }
+  });
+  $('#appCancel')?.addEventListener('click', () => {
+    if (DG.running) DG.cancel = true;   // laufender Discogs-Abgleich wird sauber beendet
+    closeAppDlg();
+  });
   $('#appDlg')?.addEventListener('click', (e) => {
     if (e.target === $('#appDlg')) closeAppDlg();
   });

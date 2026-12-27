@@ -9,7 +9,7 @@
 <link rel="icon" href="favicon.png" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preload" href="fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=42">
+<link rel="stylesheet" href="style.css?v=43">
 </head>
 <body>
 
@@ -235,6 +235,30 @@
         nach dem Sync genügt der Ordner <code>web/</code>.</p>
     </div>
 
+    <div class="wload" id="wAppDisc" hidden>
+      <label class="wlabel">
+        <span>Discogs-Benutzername</span>
+        <input id="wDUser" type="text" placeholder="dein Discogs-Name" spellcheck="false" autocomplete="off">
+      </label>
+      <label class="wlabel">
+        <span>Personal Access Token
+          <a href="https://www.discogs.com/settings/developers" target="_blank" rel="noopener noreferrer">erzeugen ↗</a></span>
+        <input id="wDToken" type="password" placeholder="Token einfügen" spellcheck="false" autocomplete="off">
+      </label>
+      <p class="whint">Die App holt Sammlung, Cover und Tracklisten direkt von Discogs – etwa ein Request pro Sekunde,
+        für 2700 Alben rund eine Stunde. Abbrechen ist jederzeit möglich und der Fortschritt bleibt erhalten.
+        Der Token bleibt auf diesem Gerät.</p>
+      <div class="wactions">
+        <button class="wbtn primary" id="wDGo" type="button">Sammlung laden</button>
+        <button class="wbtn" id="wDCancel" type="button" hidden>Abbrechen</button>
+        <button class="wbtn" id="wDFromPc" type="button">Vom Rechner holen (QR)</button>
+      </div>
+      <div class="wline" style="margin-top:14px"><span id="wDStage">Bereit</span><span id="wDCount"></span></div>
+      <div class="wbar" id="wDBar"><div class="wfill" id="wDFill"></div></div>
+      <pre class="wlog" id="wDLog" hidden></pre>
+      <p class="werror" id="wDErr" hidden></p>
+    </div>
+
     <div class="wload" id="wAppLoad" hidden>
       <label class="wlabel">
         <span>Adresse des Servers</span>
@@ -246,6 +270,7 @@
       <div class="wactions">
         <button class="wbtn primary" id="wAppGo" type="button">Sammlung laden</button>
         <button class="wbtn" id="wAppQr" type="button">QR-Code scannen</button>
+        <button class="wbtn" id="wAppDisc" type="button">Mit Discogs verbinden</button>
       </div>
       <div class="wline" style="margin-top:14px"><span id="wAppStage">Bereit</span><span id="wAppCount"></span></div>
       <div class="wbar" id="wAppBar"><div class="wfill" id="wAppFill"></div></div>
@@ -415,14 +440,20 @@
   <div class="wcard" role="dialog" aria-modal="true" aria-labelledby="appDlgTitle">
     <div class="wbrand"><span class="brand-mark">⇅</span> Daten</div>
     <h1 id="appDlgTitle">Sammlung aktualisieren</h1>
-    <p class="wlead">Holt Sammlung, Cover, Vorschauen, Trivia und Lücken neu vom Server. Was schon auf dem
-      Gerät liegt, bleibt liegen.</p>
+    <p class="wlead">Neue Sammlung holen: direkt von Discogs (braucht Internet, ~1 s pro Album) oder vom Rechner.
+      Was schon auf dem Gerät liegt, bleibt liegen.</p>
+    <div class="wactions">
+      <button class="wbtn primary" id="appDgGo" type="button">Von Discogs aktualisieren</button>
+    </div>
+    <p class="whint" id="appDgHint" hidden>Für Discogs fehlen noch Benutzername und Token – sie werden beim ersten
+      Start abgefragt.</p>
+    <p class="whint" style="margin-top:12px">… oder vom Rechner (Adresse eintippen oder QR-Code scannen):</p>
     <label class="wlabel">
       <span>Adresse des Servers</span>
       <input id="appUrl" type="url" placeholder="http://192.168.1.20:8765" spellcheck="false" autocomplete="off" inputmode="url">
     </label>
     <div class="wactions">
-      <button class="wbtn primary" id="appGo" type="button">Aktualisieren</button>
+      <button class="wbtn primary" id="appGo" type="button">Vom Rechner aktualisieren</button>
       <button class="wbtn" id="appQr" type="button">QR-Code scannen</button>
       <button class="wbtn" id="appCancel" type="button">Schließen</button>
     </div>
@@ -459,6 +490,7 @@
 <div id="printArea" aria-hidden="true"></div>
 
 <script src="vendor/qrcode.min.js"></script>
-<script src="app.js?v=42"></script>
+<script src="discogs.js?v=43"></script>
+<script src="app.js?v=43"></script>
 </body>
 </html>
