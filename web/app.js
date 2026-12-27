@@ -811,7 +811,9 @@ function renderSortPanel() {
     const arrow = active ? (app.sort.dir === 'asc' ? '↑ aufsteigend' : '↓ absteigend') : '';
     return `<button class="sortopt" type="button" role="menuitemradio" aria-checked="${active}" data-sort="${f.key}">${f.label}<span>${arrow}</span></button>`;
   }).join('')}</div>`;
-  $('#sortBtn').innerHTML = `${SORT_SHORT[app.sort.key]} <span id="sortDir">${app.sort.dir === 'asc' ? '↑' : '↓'}</span>`;
+  $('#sortBtn').innerHTML = `<span class="sort-label">${SORT_SHORT[app.sort.key]}</span> <span id="sortDir">${app.sort.dir === 'asc' ? '↑' : '↓'}</span>`;
+  $('#sortBtn').setAttribute('aria-label', `Sortierung: ${SORT_SHORT[app.sort.key]} ${app.sort.dir === 'asc' ? 'aufsteigend' : 'absteigend'}`);
+  $('#sortBtn').title = `Sortierung: ${SORT_SHORT[app.sort.key]} ${app.sort.dir === 'asc' ? 'aufsteigend' : 'absteigend'}`;
 }
 
 function renderGrid() {
@@ -4118,10 +4120,12 @@ async function appScanInto(urlInput, goBtn) {
 function applyAppMode() {
   if (!IS_APP) return;
   // Was den lokalen Assistenten braucht (Sync, Vorschauen, Lücken, Trivia), gibt es in der App nicht.
-  ['#triviaBtn', '#gapsRun', '#gapsRefresh', '#dPvLoad', '#wDemo', '#wSync', '#wPreviews', '#phoneBtn'].forEach((s) => {
+  ['#triviaBtn', '#gapsRun', '#gapsRefresh', '#dPvLoad', '#wDemo', '#wSync', '#wPreviews', '#phoneBtn', '#fsBtn'].forEach((s) => {
     const el = $(s);
     if (el) el.hidden = true;
   });
+  const foot = $('.menu-foot');
+  if (foot) foot.textContent = '← → blättern · Enter Details · P Vorschau · R Zufall · S Setliste · G Gig';
   const dataBtn = $('#appDataBtn');
   if (dataBtn) dataBtn.hidden = false;
   const hint = $('#gapsHint');
