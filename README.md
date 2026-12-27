@@ -249,14 +249,26 @@ sie gehören zur jeweiligen Sammlung.
 
 ## Android-App
 
-Die Handy-App ist ein eigener Capacitor-Mantel um diese Seite und liegt im Repo
-[CommonGroundLabs/lp-bibliothek-android](https://github.com/CommonGroundLabs/lp-bibliothek-android).
-Sie zieht `web/` als Submodul ein, packt die Sammlung mit ins Paket und baut per
-`build_apk.cmd` eine APK. Auf der Seite hier sind dafür nur ein paar Haken nötig, die im
-Browser wirkungslos sind: `IS_APP` in `app.js` blendet die Server-Funktionen in der App aus,
-die Zurück-Taste schließt offene Ansichten, `env(safe-area-inset-*)` hält Abstand zu den
-Systemleisten, und die Inter-Schrift liegt lokal in `web/fonts/`, damit Offline-Betrieb
-identisch aussieht. Build-Anleitung und Grenzen stehen im README des App-Repos.
+Fertige APK zum Installieren: [Releases von lp-bibliothek-android](https://github.com/CommonGroundLabs/lp-bibliothek-android/releases/latest).
+Die App ist ein eigener Capacitor-Mantel um diese Seite (Repo
+[CommonGroundLabs/lp-bibliothek-android](https://github.com/CommonGroundLabs/lp-bibliothek-android),
+Seite als Submodul) und bringt **keine Daten mit**: beim ersten Start trägt man die Adresse
+eines Servers ein, der den Ordner `web/` ausliefert – am einfachsten dieser Rechner im Heimnetz:
+
+```
+start_lan.cmd            (bzw. python app_server.py --lan)
+```
+
+Die Adresse (`http://192.168.x.x:8765/`) steht dann im Fenster; die App holt Sammlung, Cover,
+Vorschauen, Trivia und Lücken und legt sie auf dem Handy ab. Danach läuft sie offline.
+Später holt **☰ → Daten aktualisieren** Neues nach (was schon da ist, bleibt liegen). Jeder
+Webspace mit dem Ordner `web/` funktioniert als Quelle genauso – der Server liefert nur
+statische Dateien, die `/api`-Endpunkte bleiben lokal.
+
+Auf der Seite selbst sind für die App nur ein paar Haken nötig, die im Browser wirkungslos
+sind: `IS_APP` in `app.js` (blendet Server-Funktionen aus, holt Daten vom Server in den
+App-Speicher), die Zurück-Taste, die `env(safe-area-inset-*)`-Regeln und die lokale
+Inter-Schrift in `web/fonts/`.
 
 ## Struktur
 
@@ -271,7 +283,8 @@ lp-bibliothek/
 ├─ spotify.py               # Spotify-Export (OAuth/PKCE), nur lokal
 ├─ update.py / update.cmd   # Code-Update von GitHub, Daten bleiben erhalten
 ├─ VERSION                  # Versionsnummer der Installation
-├─ start.cmd / start.sh     # täglicher Start
+├─ start.cmd / start.sh     # täglicher Start (nur lokal)
+├─ start_lan.cmd            # fürs Handy: im Heimnetz erreichbar (0.0.0.0), /api bleibt lokal
 ├─ dev/make_fixture.py      # synthetische Demo-Daten
 ├─ docs/                    # Screenshots für diese README
 └─ web/

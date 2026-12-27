@@ -28,6 +28,7 @@ import json
 import os
 import re
 import secrets
+import socket
 import subprocess
 import sys
 import threading
@@ -536,13 +537,36 @@ class Handler(SimpleHTTPRequestHandler):
 
 # ---------------------------------------------------------------- Start
 
+def lan_addresses() -> list[str]:
+    """IPv4-Adressen dieses Rechners im Heimnetz (ohne 127.*) fuer die Anzeige."""
+    ips: set[str] = set()
+    try:
+        probe = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        probe.connect(("8.8.8.8", 80))   # kein Paket, nur die Route
+        ips.add(probe.getsockname()[0])
+        probe.close()
+    except OSError:
+        pass
+    try:
+        for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
+            ip = str(info[4][0])
+            if not ip.startswith("127."):
+                ips.add(ip)
+    except OSError:
+        pass
+    return sorted(ips)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="Lokaler Server fuer die LP-Bibliothek")
     ap.add_argument("--port", type=int, default=int(os.environ.get("LPB_PORT", "8765")))
     ap.add_argument("--host", default="127.0.0.1", help="Standard: nur lokal erreichbar")
+    ap.add_argument("--lan", action="store_true", help="im Heimnetz erreichbar (0.0.0.0); /api bleibt lokal")
     ap.add_argument("--open", action="store_true", help="Browser oeffnen")
     ap.add_argument("--no-open", action="store_true", help="Browser nicht oeffnen")
     args = ap.parse_args()
+    if args.lan:
+        args.host = "0.0.0.0"
 
     if not WEB_DIR.exists():
         print(f"Fehlt: {WEB_DIR}")
@@ -555,10 +579,20 @@ def main() -> int:
         print(f"Port {args.port} ist belegt ({exc}). Anderer Port: --port 8766")
         return 3
 
-    url = f"http://{args.host}:{args.port}/"
+    url = f"http://127.0.0.1:{args.port}/"
     user, token = credentials()
     info = collection_info()
-    print(f"LP-Bibliothek laeuft auf {url}")
+    if args.lan:
+        print(f"LP-Bibliothek laeuft auf {url} (und im Heimnetz):")
+        ips = lan_addresses()
+        for ip in ips:
+            print(f"  http://{ip}:{args.port}/")
+        if not ips:
+            print("  (keine Netzwerkadresse gefunden – ist der Rechner im WLAN?)")
+        print("App: diese Adresse auf dem Handy unter „Sammlung laden“ eintragen.")
+        print("Die /api-Endpunkte bleiben nur lokal erreichbar.")
+    else:
+        print(f"LP-Bibliothek laeuft auf {url}")
     print(f"Account: {info['username'] or user or 'noch nicht verbunden'} · "
           f"{info['count']} Alben{' (Demo)' if info['demo'] else ''}")
     print("Beenden mit Ctrl+C")

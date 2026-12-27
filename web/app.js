@@ -149,19 +149,211 @@ const KEY_TRACKMETA = 'lpb.trackmeta.v1';
 const KEY_TAGS = 'lpb.tags.v1';
 const KEY_SETOPTS = 'lpb.setopts.v1';
 
+/* ============================================================ App-Speicher (Daten vom Server) */
+/* In der Android-App stecken Sammlung und Cover nicht im Paket: sie werden einmal vom Server
+   (app_server.py --lan oder ein beliebiger Webspace) geholt und im App-Ordner gespeichert.
+   Danach laeuft alles offline. Der Server liefert nur statische Dateien. */
+const STORE = { dir: 'lpb', base: '', files: new Set(), covers: new Set(), url: '', ready: false };
+const KEY_SRC = 'lpb.src';
+
+function capPlugin(name) {
+  const cap = window.Capacitor;
+  if (!cap) return null;
+  return (cap.Plugins && cap.Plugins[name]) || (typeof cap.registerPlugin === 'function' ? cap.registerPlugin(name) : null);
+}
+
+function convSrc(abs) {
+  return window.Capacitor && window.Capacitor.convertFileSrc ? window.Capacitor.convertFileSrc(abs) : abs;
+}
+
+function normServerUrl(value) {
+  let s = String(value || '').trim();
+  if (!s) return '';
+  if (!/^https?:\/\//i.test(s)) s = `http://${s}`;
+  return s.replace(/\/+$/, '').replace(/\/index\.html$/i, '');
+}
+
+async function storeInit() {
+  if (!IS_APP) return;
+  try { STORE.url = localStorage.getItem(KEY_SRC) || ''; } catch (err) { STORE.url = ''; }
+  const F = capPlugin('Filesystem');
+  if (!F) { STORE.ready = true; return; }
+  try {
+    await F.mkdir({ path: STORE.dir, directory: 'DATA', recursive: true }).catch(() => {});
+    const uri = await F.getUri({ path: STORE.dir, directory: 'DATA' });
+    STORE.base = String(uri.uri || '').replace(/\/+$/, '');
+  } catch (err) { STORE.base = ''; }
+  try {
+    const list = await F.readdir({ path: STORE.dir, directory: 'DATA' });
+    STORE.files = new Set((list.files || []).filter((f) => f.type === 'file').map((f) => f.name));
+  } catch (err) { STORE.files = new Set(); }
+  try {
+    const list = await F.readdir({ path: `${STORE.dir}/covers`, directory: 'DATA' });
+    STORE.covers = new Set((list.files || []).filter((f) => f.type === 'file').map((f) => f.name));
+  } catch (err) { STORE.covers = new Set(); }
+  STORE.ready = true;
+}
+
+function storeHas(name) {
+  return IS_APP && STORE.ready && STORE.files.has(name);
+}
+
+/* Cover-Pfad ("covers/123.jpg") auf die Datei im App-Speicher umbiegen; leer heisst: fehlt. */
+function storeCoverSrc(cover) {
+  const rel = String(cover || '');
+  if (!rel.startsWith('covers/') || !STORE.base) return '';
+  const name = rel.slice(7);
+  if (!STORE.covers.has(name)) return '';
+  return convSrc(`${STORE.base}/covers/${name}`);
+}
+
+async function storeJson(name) {
+  const res = await fetch(convSrc(`${STORE.base}/${name}`), { cache: 'no-store' });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.json();
+}
+
+/* JSON aus dem App-Speicher, sonst die im Paket mitgelieferte Datei. */
+async function loadJsonFile(name) {
+  if (storeHas(name)) {
+    try { return await storeJson(name); } catch (err) { /* faellt auf die Paket-Datei zurueck */ }
+  }
+  const res = await fetch(name, { cache: 'no-cache' });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.json();
+}
+
+/* Holt Sammlung, Cover und die Zusatzdateien vom Server in den App-Speicher.
+   o = { url (input), stage, count, bar, fill, err } – alles optional ausser url. */
+async function appPullData(o) {
+  const F = capPlugin('Filesystem');
+  const say = (text, count) => {
+    if (o.stage) o.stage.textContent = text;
+    if (o.count !== undefined && o.count !== null) o.count.textContent = count || '';
+  };
+  const prog = (done, total) => {
+    if (!o.bar || !o.fill) return;
+    if (!total) { o.bar.classList.add('indet'); return; }
+    o.bar.classList.remove('indet');
+    o.fill.style.width = `${Math.round((done / total) * 100)}%`;
+  };
+  const fail = (msg) => {
+    if (o.err) { o.err.hidden = !msg; o.err.textContent = msg || ''; }
+    return false;
+  };
+  fail('');
+  if (!F) return fail('Kein Zugriff auf den App-Speicher.');
+  /* Android 17 sperrt das Heimnetz, bis der Nutzer „Lokales Netzwerk“ erlaubt. */
+  const LN = capPlugin('LocalNet');
+  if (LN && typeof LN.request === 'function') {
+    try {
+      const grant = await LN.request();
+      if (grant && grant.granted === false) {
+        return fail('Die App braucht die Berechtigung „Lokales Netzwerk“. Bitte im Android-Dialog zustimmen und erneut versuchen.');
+      }
+    } catch (err) { /* aeltere Android-Versionen kennen die Berechtigung nicht */ }
+  }
+  const base = normServerUrl(o.url && o.url.value);
+  if (!base) return fail('Bitte die Adresse des Servers eintragen, z. B. http://192.168.1.20:8765');
+  if (o.url) o.url.value = base;
+  try { localStorage.setItem(KEY_SRC, base); } catch (err) { /* egal */ }
+  STORE.url = base;
+
+  await F.mkdir({ path: STORE.dir, directory: 'DATA', recursive: true }).catch(() => {});
+  if (!STORE.base) {
+    try {
+      const uri = await F.getUri({ path: STORE.dir, directory: 'DATA' });
+      STORE.base = String(uri.uri || '').replace(/\/+$/, '');
+    } catch (err) { return fail('Der App-Speicher ist nicht erreichbar.'); }
+  }
+  const localJson = async (name) => {
+    const res = await fetch(convSrc(`${STORE.base}/${name}`), { cache: 'no-store' });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return res.json();
+  };
+
+  say('Sammlung wird geholt …');
+  prog(0, 0);
+  try {
+    await F.downloadFile({ url: `${base}/collection.json`, path: `${STORE.dir}/collection.json`, directory: 'DATA' });
+  } catch (err) {
+    const detail = err && err.message ? ` (${err.message})` : '';
+    return fail(`Server nicht erreichbar${detail}: ${base}`);
+  }
+  let data = null;
+  try { data = await localJson('collection.json'); } catch (err) { data = null; }
+  if (!data || !Array.isArray(data.albums) || !data.albums.length) {
+    await F.deleteFile({ path: `${STORE.dir}/collection.json`, directory: 'DATA' }).catch(() => {});
+    return fail(`Unter ${base} liegt keine Sammlung (collection.json).`);
+  }
+  STORE.files.add('collection.json');
+
+  const covers = Array.from(new Set(
+    data.albums
+      .map((a) => String(a.cover || ''))
+      .filter((c) => c.startsWith('covers/'))
+      .map((c) => c.slice(7)),
+  ));
+  const todo = covers.filter((n) => !STORE.covers.has(n));
+  let failed = 0;
+  if (todo.length) {
+    await F.mkdir({ path: `${STORE.dir}/covers`, directory: 'DATA', recursive: true }).catch(() => {});
+    say('Cover werden geholt …', `0 / ${todo.length}`);
+    prog(0, todo.length);
+    let done = 0;
+    const queue = todo.slice();
+    const worker = async () => {
+      while (queue.length) {
+        const name = queue.shift();
+        try {
+          await F.downloadFile({ url: `${base}/covers/${name}`, path: `${STORE.dir}/covers/${name}`, directory: 'DATA' });
+          STORE.covers.add(name);
+        } catch (err) {
+          failed += 1;
+        }
+        done += 1;
+        if (done % 4 === 0 || !queue.length) {
+          prog(done, todo.length);
+          if (o.count) o.count.textContent = `${done} / ${todo.length}`;
+        }
+      }
+    };
+    await Promise.all([worker(), worker(), worker(), worker(), worker(), worker()]);
+  }
+
+  say('Vorschauen, Trivia, Lücken …');
+  prog(0, 0);
+  for (const name of ['previews.json', 'trivia.json', 'gaps.json']) {
+    try {
+      await F.downloadFile({ url: `${base}/${name}`, path: `${STORE.dir}/${name}`, directory: 'DATA' });
+      STORE.files.add(name);
+    } catch (err) {
+      if (STORE.files.has(name)) {
+        await F.deleteFile({ path: `${STORE.dir}/${name}`, directory: 'DATA' }).catch(() => {});
+        STORE.files.delete(name);
+      }
+    }
+  }
+  prog(1, 1);
+  say(failed ? `Fertig – ${failed} Cover fehlten auf dem Server` : 'Fertig', `${data.albums.length} Alben`);
+  return true;
+}
+
 /* ============================================================ Laden */
 async function loadCollection() {
   let data;
   try {
-    const res = await fetch('collection.json', { cache: 'no-store' });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    data = await res.json();
+    data = await loadJsonFile('collection.json');
+    if (!data || !Array.isArray(data.albums)) throw new Error('collection.json ohne Alben');
   } catch (err) {
-    $('#npTitle').textContent = 'Keine collection.json gefunden';
+    $('#npTitle').textContent = 'Keine Sammlung gefunden';
     $('#npArtist').textContent = 'Setup offen';
-    $('#npMeta').innerHTML = 'Bitte zuerst <code>python sync.py</code> ausführen (Token in <code>.env</code>).';
+    $('#npMeta').innerHTML = IS_APP
+      ? 'Über ☰ → Datensätze holen die Server-Adresse eintragen.'
+      : 'Bitte zuerst <code>python sync.py</code> ausführen (Token in <code>.env</code>).';
     throw err;
   }
+  app.dataFromStore = storeHas('collection.json');
   app.meta = data.meta || {};
   app.albums = (data.albums || []).map(normalizeAlbum);
   if (app.meta.fixture) {
@@ -190,6 +382,8 @@ function normalizeAlbum(a) {
   ].join(' '));
   return Object.assign({}, a, {
     colors,
+    /* In der App liegen Cover im App-Speicher (vom Server geholt), nicht im Paket. */
+    cover: (IS_APP && app.dataFromStore) ? storeCoverSrc(a.cover) : a.cover,
     tracklist,
     labels,
     genres: a.genres || [],
@@ -794,8 +988,7 @@ const TRIV = { data: null, promise: null };
 async function loadTrivia(force) {
   if (TRIV.data && !force) return TRIV.data;
   if (!TRIV.promise || force) {
-    TRIV.promise = fetch('trivia.json', { cache: 'no-cache' })
-      .then((res) => (res.ok ? res.json() : null))
+    TRIV.promise = loadJsonFile('trivia.json')
       .catch(() => null)
       .then((data) => {
         TRIV.data = data && data.byRelease ? data : { byRelease: {} };
@@ -976,8 +1169,8 @@ function previewsReady() {
 
 function loadPreviews() {
   if (PV.promise) return PV.promise;
-  PV.promise = fetch('previews.json', { cache: 'no-cache' })
-    .then((r) => (r.ok ? r.json() : { byRelease: {} }))
+  PV.promise = loadJsonFile('previews.json')
+    .catch(() => ({ byRelease: {} }))
     .then((data) => {
       PV.byRelease = (data && data.byRelease) || {};
       refreshPreviewButtons();
@@ -3160,6 +3353,8 @@ function wStep(step) {
   $('#wResult').hidden = step !== 'result';
   $('#wProgress').hidden = step !== 'progress';
   $('#wStatic').hidden = step !== 'static';
+  const appLoad = $('#wAppLoad');
+  if (appLoad) appLoad.hidden = step !== 'appload';
 }
 
 function wError(msg) {
@@ -3173,13 +3368,25 @@ function renderWelcome(status) {
   document.body.classList.add('welcome-open');
   wError('');
   stopPolling();
+  if (IS_APP) {
+    // In der App gibt es keinen Discogs-Assistenten: sie holt ihre Sammlung selbst vom Server.
+    $('#wTitle').textContent = 'Sammlung aufs Handy holen';
+    const lead = $('.wlead');
+    if (lead) lead.textContent = 'Die App lädt Sammlung und Cover von deinem Rechner und legt sie auf dem Gerät ab – danach läuft alles offline.';
+    const steps = $('.wsteps');
+    if (steps) steps.hidden = true;
+    const foot = $('.wfoot');
+    if (foot) foot.textContent = 'Sammlung, Setlisten und Notizen bleiben auf diesem Gerät.';
+    const fields = $('#wForm');
+    if (fields) fields.hidden = true;
+    const input = $('#wAppUrl');
+    if (input) input.value = STORE.url || input.value || '';
+    wStep('appload');
+    return;
+  }
   if (!status || !status.local) {
     $('#wDemo').hidden = true;
     wStep('static');
-    if (IS_APP) {
-      wError('Im App-Paket fehlt die Sammlung (web/collection.json).');
-      $('#wStatic').innerHTML = '<p class="whint">Die Sammlung wird am Rechner geladen (<code>python sync.py</code>) und danach mit <code>build_apk.cmd</code> in die App gebaut.</p>';
-    }
     return;
   }
   $('#wForm').hidden = false;
@@ -3354,6 +3561,22 @@ function bindWelcome() {
   $('#demoConnect').addEventListener('click', async () => {
     renderWelcome(await API.status());
   });
+  /* App: Sammlung vom Server holen (erster Start) */
+  $('#wAppGo')?.addEventListener('click', async () => {
+    const btn = $('#wAppGo');
+    btn.disabled = true;
+    btn.textContent = 'Lädt …';
+    const ok = await appPullData({
+      url: $('#wAppUrl'), stage: $('#wAppStage'), count: $('#wAppCount'),
+      bar: $('#wAppBar'), fill: $('#wAppFill'), err: $('#wAppErr'),
+    });
+    btn.disabled = false;
+    btn.textContent = 'Sammlung laden';
+    if (ok) {
+      $('#wAppStage').textContent = 'Fertig – Bibliothek öffnet sich …';
+      setTimeout(() => location.reload(), 700);
+    }
+  });
 }
 
 /* ============================================================ Lücken */
@@ -3362,8 +3585,7 @@ const GAPS = { data: null, expanded: new Set() };
 async function loadGaps(force) {
   if (GAPS.data && !force) return GAPS.data;
   try {
-    const res = await fetch('gaps.json', { cache: 'no-cache' });
-    GAPS.data = res.ok ? await res.json() : null;
+    GAPS.data = await loadJsonFile('gaps.json');
   } catch (err) {
     GAPS.data = null;
   }
@@ -3595,6 +3817,39 @@ function bindExtras() {
       toast('Titelliste als Datei gespeichert');
     }
   });
+
+  /* App: Daten aktualisieren (Menue ☰) */
+  const closeAppDlg = () => { $('#appDlg').hidden = true; };
+  $('#appDataBtn')?.addEventListener('click', () => {
+    closePopovers();
+    $('#appUrl').value = STORE.url || '';
+    $('#appErr').hidden = true;
+    $('#appErr').textContent = '';
+    $('#appStage').textContent = 'Bereit';
+    $('#appCount').textContent = '';
+    $('#appBar').classList.remove('indet');
+    $('#appFill').style.width = '0%';
+    $('#appDlg').hidden = false;
+  });
+  $('#appCancel')?.addEventListener('click', closeAppDlg);
+  $('#appDlg')?.addEventListener('click', (e) => {
+    if (e.target === $('#appDlg')) closeAppDlg();
+  });
+  $('#appGo')?.addEventListener('click', async () => {
+    const btn = $('#appGo');
+    btn.disabled = true;
+    btn.textContent = 'Lädt …';
+    const ok = await appPullData({
+      url: $('#appUrl'), stage: $('#appStage'), count: $('#appCount'),
+      bar: $('#appBar'), fill: $('#appFill'), err: $('#appErr'),
+    });
+    btn.disabled = false;
+    btn.textContent = 'Aktualisieren';
+    if (ok) {
+      $('#appStage').textContent = 'Fertig – App wird neu geladen …';
+      setTimeout(() => location.reload(), 700);
+    }
+  });
 }
 
 
@@ -3630,21 +3885,24 @@ applyTheme(preferredTheme());
 /* ============================================================ Android-App (Capacitor) */
 function applyAppMode() {
   if (!IS_APP) return;
-  // Was den lokalen Assistenten braucht (Sync, Vorschauen, Lücken, Trivia), gibt es im Paket nicht.
+  // Was den lokalen Assistenten braucht (Sync, Vorschauen, Lücken, Trivia), gibt es in der App nicht.
   ['#triviaBtn', '#gapsRun', '#gapsRefresh', '#dPvLoad', '#wDemo', '#wSync', '#wPreviews'].forEach((s) => {
     const el = $(s);
     if (el) el.hidden = true;
   });
+  const dataBtn = $('#appDataBtn');
+  if (dataBtn) dataBtn.hidden = false;
   const hint = $('#gapsHint');
-  if (hint) hint.textContent = 'Die Analyse wird am Rechner erstellt und mit der App ausgeliefert.';
+  if (hint) hint.textContent = 'Die Analyse wird am Rechner erstellt und mit den Daten aufs Handy geholt.';
   const gp = $('#gapsEmpty p');
-  if (gp) gp.textContent = 'Für diese Sammlung liegt keine Lücken-Analyse bei.';
+  if (gp) gp.textContent = 'Für diese Sammlung liegt keine Lücken-Analyse vor.';
 }
 
 /* Zurück-Taste am Handy: schließt zuerst, was offen ist – wie Escape am Rechner. */
 function appBackConsumed() {
   if (gig.open) { closeGig(); return true; }
   if (!$('#spDlg').hidden) { closeSpotify(); return true; }
+  if (!$('#appDlg').hidden) { $('#appDlg').hidden = true; return true; }
   if (!$('#stats').hidden) { closeStats(); return true; }
   if (!$('#gaps').hidden) { closeGaps(); return true; }
   if (!$('#detail').hidden) { closeDetail(); return true; }
@@ -3673,6 +3931,7 @@ async function init() {
   bindExtras();          // Theme, Lücken und Spotify auch im Einrichtungsfenster bedienbar
   applyAppMode();
   bindAppBack();
+  if (IS_APP) await storeInit();   // Daten im App-Speicher nachsehen (vom Server geholt)
   const status = await API.status();
   app.serverLocal = !!(status && status.local);
   if (status && status.count === 0) {

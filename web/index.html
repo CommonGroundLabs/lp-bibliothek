@@ -9,7 +9,7 @@
 <link rel="icon" href="favicon.png" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preload" href="fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=40">
+<link rel="stylesheet" href="style.css?v=41">
 </head>
 <body>
 
@@ -112,6 +112,9 @@
 <!-- Mehr-Menü (☰) -->
 <div class="panel menu-panel" id="menuPanel" hidden role="menu" aria-label="Mehr">
   <div class="panel-body">
+    <button class="menuitem" id="appDataBtn" role="menuitem" type="button" hidden>
+      <span class="mi-ico" aria-hidden="true">⇅</span><span class="mi-txt">Daten aktualisieren</span>
+    </button>
     <button class="menuitem" id="gigMenuBtn" role="menuitem" type="button">
       <span class="mi-ico" aria-hidden="true">★</span><span class="mi-txt">Gig-Modus</span><kbd>G</kbd>
     </button>
@@ -226,6 +229,21 @@
       <pre class="wcode">python3 setup.py</pre>
       <p class="whint">Danach im Browser <code>http://127.0.0.1:8765</code> öffnen. Fürs Hosten der Seite
         nach dem Sync genügt der Ordner <code>web/</code>.</p>
+    </div>
+
+    <div class="wload" id="wAppLoad" hidden>
+      <label class="wlabel">
+        <span>Adresse des Servers</span>
+        <input id="wAppUrl" type="url" placeholder="http://192.168.1.20:8765" spellcheck="false" autocomplete="off" inputmode="url">
+      </label>
+      <p class="whint">Auf dem Rechner <code>start_lan.cmd</code> bzw. <code>python app_server.py --lan</code> starten –
+        die Adresse steht dann im Fenster. Jeder Webspace mit dem Ordner <code>web/</code> funktioniert genauso.</p>
+      <div class="wactions">
+        <button class="wbtn primary" id="wAppGo" type="button">Sammlung laden</button>
+      </div>
+      <div class="wline" style="margin-top:14px"><span id="wAppStage">Bereit</span><span id="wAppCount"></span></div>
+      <div class="wbar" id="wAppBar"><div class="wfill" id="wAppFill"></div></div>
+      <p class="werror" id="wAppErr" hidden></p>
     </div>
 
     <div class="wprogress" id="wProgress" hidden>
@@ -386,9 +404,30 @@
   </div>
 </div>
 
+<!-- App: Daten aktualisieren -->
+<div class="overlay" id="appDlg" hidden>
+  <div class="wcard" role="dialog" aria-modal="true" aria-labelledby="appDlgTitle">
+    <div class="wbrand"><span class="brand-mark">⇅</span> Daten</div>
+    <h1 id="appDlgTitle">Sammlung aktualisieren</h1>
+    <p class="wlead">Holt Sammlung, Cover, Vorschauen, Trivia und Lücken neu vom Server. Was schon auf dem
+      Gerät liegt, bleibt liegen.</p>
+    <label class="wlabel">
+      <span>Adresse des Servers</span>
+      <input id="appUrl" type="url" placeholder="http://192.168.1.20:8765" spellcheck="false" autocomplete="off" inputmode="url">
+    </label>
+    <div class="wactions">
+      <button class="wbtn primary" id="appGo" type="button">Aktualisieren</button>
+      <button class="wbtn" id="appCancel" type="button">Schließen</button>
+    </div>
+    <div class="wline" style="margin-top:14px"><span id="appStage">Bereit</span><span id="appCount"></span></div>
+    <div class="wbar" id="appBar"><div class="wfill" id="appFill"></div></div>
+    <p class="werror" id="appErr" hidden></p>
+  </div>
+</div>
+
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div id="printArea" aria-hidden="true"></div>
 
-<script src="app.js?v=40"></script>
+<script src="app.js?v=41"></script>
 </body>
 </html>

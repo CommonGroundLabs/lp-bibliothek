@@ -938,13 +938,13 @@ body.pv-open .glass{padding-bottom:200px}
 }
 .wlabel a{color:#9fb4ff;text-decoration:none}
 .wlabel a:hover{text-decoration:underline}
-.wform input{
+.wform input,.wlabel input{
   background:var(--w045);border:1px solid var(--line);border-radius:10px;
   padding:10px 12px;color:var(--ink-2);font:inherit;font-size:13.5px;outline:none;
   transition:border-color .18s,background .18s;
 }
-.wform input::placeholder{color:#5c5c68}
-.wform input:focus{border-color:rgba(160,180,255,.55);background:var(--w07)}
+.wform input::placeholder,.wlabel input::placeholder{color:#5c5c68}
+.wform input:focus,.wlabel input:focus{border-color:rgba(160,180,255,.55);background:var(--w07)}
 .whint{font-size:11.5px;line-height:1.55;color:var(--dim);margin:0}
 .whint code,.wfoot code{font-size:11px;background:var(--w07);padding:1px 4px;border-radius:4px}
 .wactions{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
@@ -958,6 +958,8 @@ body.pv-open .glass{padding-bottom:200px}
 .wbtn.primary:hover{background:#fff}
 .wbtn[disabled]{opacity:.55;cursor:progress}
 .wbtn[hidden]{display:none}
+.wload{display:flex;flex-direction:column;gap:12px}
+.wload .wactions{margin-top:0}
 .wresult{margin-top:2px}
 .wwho{font-size:13.5px;color:var(--ink-2);margin:0 0 4px}
 .wwho strong{font-weight:500;color:var(--ink)}
